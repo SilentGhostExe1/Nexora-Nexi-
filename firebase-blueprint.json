@@ -1,0 +1,353 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User preferences and workspace metadata for SyncMuse",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name"
+        },
+        "language": {
+          "type": "string",
+          "enum": ["fr", "es", "en"],
+          "description": "Preferred UI and AI agent language"
+        },
+        "themeMode": {
+          "type": "string",
+          "enum": ["dark", "light"],
+          "description": "Preferred app theme"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": ["userId", "displayName", "language", "themeMode", "createdAt", "updatedAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "A collaborative project workspace",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID"
+        },
+        "name": {
+          "type": "string",
+          "description": "Project title"
+        },
+        "description": {
+          "type": "string",
+          "description": "Project summary"
+        },
+        "accentKey": {
+          "type": "string",
+          "enum": ["teal", "indigo", "amber", "rose"],
+          "description": "Accent badge color key"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": ["userId", "name", "description", "accentKey", "createdAt", "updatedAt"]
+    },
+    "ProjectTask": {
+      "title": "ProjectTask",
+      "description": "A task inside a project workspace",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID"
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Parent project ID"
+        },
+        "title": {
+          "type": "string",
+          "description": "Task headline"
+        },
+        "description": {
+          "type": "string",
+          "description": "Task details"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["TODO", "IN_PROGRESS", "DONE"],
+          "description": "Workflow status"
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["LOW", "MEDIUM", "HIGH", "URGENT"],
+          "description": "Task priority level"
+        },
+        "assignee": {
+          "type": "string",
+          "description": "Optional collaborator label"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": ["userId", "projectId", "title", "description", "status", "priority", "assignee", "createdAt", "updatedAt"]
+    },
+    "CodeSnippet": {
+      "title": "CodeSnippet",
+      "description": "Shared code snippet inside a project workspace",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID"
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Parent project ID"
+        },
+        "title": {
+          "type": "string",
+          "description": "Snippet filename or title"
+        },
+        "language": {
+          "type": "string",
+          "enum": ["Kotlin", "Python", "TypeScript", "Swift", "SQL", "JSON", "Compose", "Shell"],
+          "description": "Programming language"
+        },
+        "code": {
+          "type": "string",
+          "description": "Source code body"
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional explanation"
+        },
+        "aiReview": {
+          "type": "string",
+          "description": "Latest AI review or explanation"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": ["userId", "projectId", "title", "language", "code", "description", "aiReview", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Conversational turn with the SyncMuse AI agent",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID"
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Parent project ID"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "model"],
+          "description": "Message author role"
+        },
+        "content": {
+          "type": "string",
+          "description": "Message text content"
+        },
+        "channelId": {
+          "type": "string",
+          "description": "Conversation thread key: main, group, or agent_<agentId>"
+        },
+        "senderAgentId": {
+          "type": "string",
+          "description": "Sub-agent ID if sent by a specialized agent (empty for SyncMuse)"
+        },
+        "senderAgentName": {
+          "type": "string",
+          "description": "Display name of responding agent"
+        },
+        "senderAccentKey": {
+          "type": "string",
+          "enum": ["cyan", "violet", "magenta", "amber", "rose", "emerald"],
+          "description": "Accent color key of responding agent"
+        },
+        "suggestedCodeTitle": {
+          "type": "string",
+          "description": "Optional code block title extracted from reply"
+        },
+        "suggestedCodeLang": {
+          "type": "string",
+          "description": "Optional code block language"
+        },
+        "suggestedCode": {
+          "type": "string",
+          "description": "Optional code block content"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": ["userId", "projectId", "role", "content", "createdAt"]
+    },
+    "MeetingSession": {
+      "title": "MeetingSession",
+      "description": "Video conference studio session with notes and AI summary",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID"
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Parent project ID"
+        },
+        "title": {
+          "type": "string",
+          "description": "Meeting title"
+        },
+        "roomCode": {
+          "type": "string",
+          "description": "Shareable video room code"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Live meeting notes or transcript"
+        },
+        "aiSummary": {
+          "type": "string",
+          "description": "AI-generated executive summary"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "ENDED"],
+          "description": "Session state"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": ["userId", "projectId", "title", "roomCode", "notes", "aiSummary", "status", "createdAt", "updatedAt"]
+    },
+    "SubAgent": {
+      "title": "SubAgent",
+      "description": "Specialized autonomous sub-agent spawned under a project workspace",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "name": { "type": "string" },
+        "role": { "type": "string", "enum": ["RESEARCH", "CODE", "WRITER", "SOCIAL", "PLANNER", "ANALYST", "CUSTOM"] },
+        "roleTitle": { "type": "string" },
+        "instructions": { "type": "string" },
+        "accentKey": { "type": "string", "enum": ["cyan", "violet", "magenta", "amber", "rose", "emerald"] },
+        "status": { "type": "string", "enum": ["IDLE", "WORKING", "PAUSED", "COMPLETED"] },
+        "currentTask": { "type": "string" },
+        "completedCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "name", "role", "roleTitle", "instructions", "accentKey", "status", "currentTask", "completedCount", "createdAt", "updatedAt"]
+    },
+    "AgentMission": {
+      "title": "AgentMission",
+      "description": "Autonomous task/mission executed by the main agent or a sub-agent, optionally in background via WorkManager",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "agentId": { "type": "string" },
+        "agentName": { "type": "string" },
+        "title": { "type": "string" },
+        "prompt": { "type": "string" },
+        "status": { "type": "string", "enum": ["QUEUED", "RUNNING", "COMPLETED", "FAILED", "PAUSED"] },
+        "progress": { "type": "integer" },
+        "currentStep": { "type": "string" },
+        "logs": { "type": "string" },
+        "result": { "type": "string" },
+        "runInBackground": { "type": "boolean" },
+        "speedProfile": { "type": "string", "enum": ["FAST", "BALANCED", "DEEP"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "agentId", "agentName", "title", "prompt", "status", "progress", "currentStep", "logs", "result", "runInBackground", "speedProfile", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user profile and language/theme preferences"
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "User's collaborative project workspaces"
+    },
+    "/users/{userId}/projects/{projectId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/ProjectTask" },
+      "description": "Project tasks synced in real time"
+    },
+    "/users/{userId}/projects/{projectId}/snippets/{snippetId}": {
+      "schema": { "$ref": "#/entities/CodeSnippet" },
+      "description": "Shared code snippets synced in real time"
+    },
+    "/users/{userId}/projects/{projectId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "SyncMuse AI Duet conversation history"
+    },
+    "/users/{userId}/projects/{projectId}/meetings/{meetingId}": {
+      "schema": { "$ref": "#/entities/MeetingSession" },
+      "description": "Video conference rooms, notes, and AI summaries"
+    },
+    "/users/{userId}/projects/{projectId}/agents/{agentId}": {
+      "schema": { "$ref": "#/entities/SubAgent" },
+      "description": "Specialized autonomous sub-agents created by user or main agent"
+    },
+    "/users/{userId}/projects/{projectId}/missions/{missionId}": {
+      "schema": { "$ref": "#/entities/AgentMission" },
+      "description": "Autonomous agent missions with live logs, status, and results"
+    }
+  }
+}

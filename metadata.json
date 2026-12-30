@@ -1,0 +1,6 @@
+{
+  "name": "Nexora Nexi",
+  "description": "Studio d'agents IA autonomes multilingue (FR/ES/EN) pour la création média, le code, les tâches, la publication sociale et les missions en arrière-plan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

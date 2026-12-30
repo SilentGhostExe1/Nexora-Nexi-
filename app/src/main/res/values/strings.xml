@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">Nexora Nexi</string>
+    <string name="cd_agent_avatar">Nexora Nexi AI Agent Avatar</string>
+    <string name="cd_auth_hero">Nexora Nexi collaboration illustration</string>
+    <string name="cd_empty_workspace">Empty workspace illustration</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_copy">Copy</string>
+    <string name="cd_share">Share</string>
+    <string name="cd_delete">Delete</string>
+    <string name="cd_edit">Edit</string>
+    <string name="cd_send">Send</string>
+    <string name="cd_flip_camera">Flip camera</string>
+    <string name="cd_toggle_camera">Toggle camera</string>
+    <string name="cd_toggle_mic">Toggle microphone</string>
+    <string name="cd_voice_note">Dictate note</string>
+    <string name="cd_add">Create</string>
+    <string name="cd_account">Account and settings</string>
+    <string name="cd_switch_project">Switch project</string>
+</resources>
