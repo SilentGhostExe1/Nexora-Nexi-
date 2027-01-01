@@ -454,6 +454,19 @@ interface LocalizedStrings {
     val settingsCopyrightNotice: String
     val settingsWorkspaceRow: String
     val settingsIntegrationsRow: String
+    // Legal & Account Deletion (Play Store compliance)
+    val settingsLegalSection: String
+    val settingsPrivacyPolicy: String
+    val settingsTermsOfService: String
+    val settingsDataDeletionPage: String
+    val settingsDeleteAccount: String
+    val settingsDeleteAccountTitle: String
+    val settingsDeleteAccountMessage: String
+    val settingsDeleteAccountConfirm: String
+    val settingsDeletingAccount: String
+    val settingsDeleteAccountSuccess: String
+    val settingsDeleteAccountReauth: String
+    val settingsDeleteAccountError: String
     // Auth Diagnostics & Studio Copy
     val authStudioByline: String
     val authErrorPlayServices: String
@@ -932,6 +945,18 @@ private object FrenchStrings : LocalizedStrings {
     override val settingsCopyrightNotice = "© 2026–2027 Aither Group · Nexora Nexi. Tous droits réservés."
     override val settingsWorkspaceRow = "Espace actif"
     override val settingsIntegrationsRow = "Connecteurs & Buffer"
+    override val settingsLegalSection = "CONFIDENTIALITÉ & MENTIONS LÉGALES"
+    override val settingsPrivacyPolicy = "Politique de confidentialité"
+    override val settingsTermsOfService = "Conditions d'utilisation"
+    override val settingsDataDeletionPage = "Page de suppression des données"
+    override val settingsDeleteAccount = "Supprimer mon compte"
+    override val settingsDeleteAccountTitle = "Supprimer définitivement le compte ?"
+    override val settingsDeleteAccountMessage = "Cette action effacera votre compte, tous vos espaces, tâches, codes, discussions IA, sous-agents, missions et jetons locaux. Elle est irréversible."
+    override val settingsDeleteAccountConfirm = "Supprimer définitivement"
+    override val settingsDeletingAccount = "Suppression…"
+    override val settingsDeleteAccountSuccess = "Compte et données supprimés."
+    override val settingsDeleteAccountReauth = "Par sécurité, déconnectez-vous puis reconnectez-vous avant de supprimer votre compte."
+    override val settingsDeleteAccountError = "Impossible de supprimer le compte pour le moment. Réessayez."
     override val authStudioByline = "Aither Group · Suite IA Autonome"
     override val authErrorPlayServices = "Les services Google Play requis ne sont pas à jour sur cet appareil."
     override val authErrorConfigMissing = "La configuration d'authentification Google est momentanément indisponible."
@@ -1402,6 +1427,18 @@ private object SpanishStrings : LocalizedStrings {
     override val settingsCopyrightNotice = "© 2026–2027 Aither Group · Nexora Nexi. Todos los derechos reservados."
     override val settingsWorkspaceRow = "Espacio activo"
     override val settingsIntegrationsRow = "Conectores y Buffer"
+    override val settingsLegalSection = "PRIVACIDAD Y LEGAL"
+    override val settingsPrivacyPolicy = "Política de privacidad"
+    override val settingsTermsOfService = "Términos de servicio"
+    override val settingsDataDeletionPage = "Página de eliminación de datos"
+    override val settingsDeleteAccount = "Eliminar mi cuenta"
+    override val settingsDeleteAccountTitle = "¿Eliminar definitivamente la cuenta?"
+    override val settingsDeleteAccountMessage = "Esta acción borrará tu cuenta, espacios, tareas, código, chats IA, subagentes, misiones y tokens locales. Es irreversible."
+    override val settingsDeleteAccountConfirm = "Eliminar definitivamente"
+    override val settingsDeletingAccount = "Eliminando…"
+    override val settingsDeleteAccountSuccess = "Cuenta y datos eliminados."
+    override val settingsDeleteAccountReauth = "Por seguridad, cierra sesión y vuelve a iniciar sesión antes de eliminar tu cuenta."
+    override val settingsDeleteAccountError = "No se pudo eliminar la cuenta ahora. Inténtalo de nuevo."
     override val authStudioByline = "Aither Group · Suite IA Autónoma"
     override val authErrorPlayServices = "Se requieren Servicios de Google Play actualizados en este dispositivo."
     override val authErrorConfigMissing = "La configuración de inicio de sesión con Google no está disponible temporalmente."
@@ -1872,6 +1909,18 @@ private object EnglishStrings : LocalizedStrings {
     override val settingsCopyrightNotice = "© 2026–2027 Aither Group · Nexora Nexi. All rights reserved."
     override val settingsWorkspaceRow = "Active space"
     override val settingsIntegrationsRow = "Integrations & Buffer"
+    override val settingsLegalSection = "PRIVACY & LEGAL"
+    override val settingsPrivacyPolicy = "Privacy Policy"
+    override val settingsTermsOfService = "Terms of Service"
+    override val settingsDataDeletionPage = "Data deletion page"
+    override val settingsDeleteAccount = "Delete my account"
+    override val settingsDeleteAccountTitle = "Permanently delete account?"
+    override val settingsDeleteAccountMessage = "This will permanently erase your account, workspaces, tasks, code snippets, AI chats, sub-agents, missions, and local tokens. This cannot be undone."
+    override val settingsDeleteAccountConfirm = "Delete permanently"
+    override val settingsDeletingAccount = "Deleting…"
+    override val settingsDeleteAccountSuccess = "Account and data deleted."
+    override val settingsDeleteAccountReauth = "For security, please sign out and sign back in before deleting your account."
+    override val settingsDeleteAccountError = "Could not delete your account right now. Please try again."
     override val authStudioByline = "Aither Group · Autonomous AI Suite"
     override val authErrorPlayServices = "Updated Google Play Services are required on this device."
     override val authErrorConfigMissing = "Google Sign-In configuration is currently unavailable."

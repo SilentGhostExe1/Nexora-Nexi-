@@ -1092,4 +1092,45 @@ class SyncMuseRepository(
             }
         }.trim().take(2400)
     }
+
+    /**
+     * Permanently deletes all Firestore documents owned by [userId] (all project subcollections,
+     * project docs, and the user profile doc) so Play Store in-app deletion fully clears cloud data.
+     */
+    suspend fun deleteAllUserData(userId: String): Result<Unit> {
+        var path = "users/$userId"
+        return try {
+            val uid = requireUserId()
+            require(uid == userId) { "Cannot delete another user's data." }
+            val projectsSnap = projectsCol(uid).get().await()
+            val subNames = listOf("tasks", "snippets", "messages", "meetings", "agents", "missions")
+            for (projectDoc in projectsSnap.documents) {
+                val pRef = projectDoc.reference
+                for (sub in subNames) {
+                    var hasMore = true
+                    while (hasMore) {
+                        val snap = pRef.collection(sub).limit(200).get().await()
+                        if (snap.isEmpty) {
+                            hasMore = false
+                        } else {
+                            val batch = db.batch()
+                            snap.documents.forEach { batch.delete(it.reference) }
+                            batch.commit().await()
+                            if (snap.size() < 200) hasMore = false
+                        }
+                    }
+                }
+                path = pRef.path
+                pRef.delete().await()
+            }
+            path = userDoc(uid).path
+            userDoc(uid).delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
 }

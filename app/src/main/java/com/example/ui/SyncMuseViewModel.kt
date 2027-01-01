@@ -44,8 +44,12 @@ import com.example.data.SyncMuseRepository
 import com.example.data.TaskPriority
 import com.example.data.TaskStatus
 import com.example.data.UserProfile
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
+import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -254,6 +258,9 @@ class SyncMuseViewModel(
 
     private val _isCheckingUpdates = MutableStateFlow(false)
     val isCheckingUpdates: StateFlow<Boolean> = _isCheckingUpdates.asStateFlow()
+
+    private val _isDeletingAccount = MutableStateFlow(false)
+    val isDeletingAccount: StateFlow<Boolean> = _isDeletingAccount.asStateFlow()
 
     private val _updateNotificationsEnabled = MutableStateFlow(
         AppUpdateService.isUpdateNotificationsEnabled(appContext)
@@ -2455,8 +2462,64 @@ class SyncMuseViewModel(
         _availableUpdate.value = null
     }
 
+    /**
+     * Play Store compliant in-app account deletion.
+     * Verifies recent Google sign-in first so Firestore data is never wiped if Firebase Auth
+     * rejects account deletion with [FirebaseAuthRecentLoginRequiredException].
+     */
+    fun deleteAccountAndData(onDeleted: () -> Unit) {
+        if (_isDeletingAccount.value) return
+        val strings = stringsFor(_language.value)
+        val user = Firebase.auth.currentUser
+        if (user == null) {
+            _events.tryEmit(strings.settingsDeleteAccountError)
+            return
+        }
+        val lastSignInMs = user.metadata?.lastSignInTimestamp ?: 0L
+        val ageMs = System.currentTimeMillis() - lastSignInMs
+        if (lastSignInMs == 0L || ageMs > RECENT_LOGIN_MAX_AGE_MS) {
+            _events.tryEmit(strings.settingsDeleteAccountReauth)
+            return
+        }
+        _isDeletingAccount.value = true
+        viewModelScope.launch {
+            try {
+                val dataResult = repository.deleteAllUserData(user.uid)
+                if (dataResult.isFailure) {
+                    _events.tryEmit(strings.settingsDeleteAccountError)
+                    return@launch
+                }
+                listOf(
+                    "syncmuse_dev_cloud_secure",
+                    "syncmuse_buffer_secure",
+                    "syncmuse_webhook_secure",
+                    "syncmuse_agent_settings",
+                    "syncmuse_meeting_links",
+                ).forEach { prefsName ->
+                    appContext.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+                        .edit()
+                        .clear()
+                        .apply()
+                }
+                user.delete().await()
+                _events.tryEmit(strings.settingsDeleteAccountSuccess)
+                onDeleted()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: FirebaseAuthRecentLoginRequiredException) {
+                _events.tryEmit(strings.settingsDeleteAccountReauth)
+            } catch (e: Exception) {
+                Log.e(TAG, "Account deletion failed", e)
+                _events.tryEmit(strings.settingsDeleteAccountError)
+            } finally {
+                _isDeletingAccount.value = false
+            }
+        }
+    }
+
     private companion object {
         const val TAG = "SyncMuseVM"
         const val STOP_TIMEOUT_MS = 5000L
+        const val RECENT_LOGIN_MAX_AGE_MS = 4 * 60 * 1000L
     }
 }

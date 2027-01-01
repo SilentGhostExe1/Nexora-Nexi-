@@ -171,6 +171,13 @@ fun onGoogleSignInClicked(
                 detail.contains("blocked") ||
                 detail.contains("config") ||
                 detail.contains("10:") ||
+                detail.contains("16:") ||
+                detail.contains("unauthorized") ||
+                detail.contains("access_denied") ||
+                detail.contains("unverified") ||
+                detail.contains("certificate") ||
+                detail.contains("fingerprint") ||
+                detail.contains("reauth") ||
                 detail.contains("failed")
             onAuthError(if (isShaOrDevError) strings.authErrorShaMismatch else strings.authErrorInterrupted)
         } catch (e: NoCredentialException) {

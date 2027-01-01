@@ -14,6 +14,13 @@ import java.io.File
 
 private const val PREFS_MEETING_LINKS = "syncmuse_meeting_links"
 
+object LegalLinks {
+    const val HOME_URL = "https://nexora-nexi.firebaseapp.com"
+    const val PRIVACY_URL = "https://nexora-nexi.firebaseapp.com/privacy"
+    const val TERMS_URL = "https://nexora-nexi.firebaseapp.com/terms"
+    const val DELETE_ACCOUNT_URL = "https://nexora-nexi.firebaseapp.com/delete-account"
+}
+
 object ShareUtils {
     fun copyToClipboard(context: Context, label: String, text: String) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager

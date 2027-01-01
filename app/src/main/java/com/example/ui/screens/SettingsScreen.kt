@@ -30,15 +30,19 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Copyright
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -50,6 +54,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -109,10 +114,14 @@ fun SettingsScreen(
     onOpenSpaces: () -> Unit,
     onOpenApps: () -> Unit,
     onSignOut: () -> Unit,
+    isDeletingAccount: Boolean = false,
+    onDeleteAccount: () -> Unit = {},
+    onOpenLegalUrl: (String) -> Unit = {},
 ) {
     val appName = stringResource(R.string.app_name)
     val versionDisplay = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
     var repoDraft by remember(configuredUpdateRepo) { mutableStateOf(configuredUpdateRepo) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -627,6 +636,7 @@ fun SettingsScreen(
 
                     Button(
                         onClick = onSignOut,
+                        enabled = !isDeletingAccount,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.errorContainer,
@@ -641,6 +651,72 @@ fun SettingsScreen(
                         Spacer(Modifier.width(8.dp))
                         Text(strings.signOut, style = MaterialTheme.typography.labelLarge)
                     }
+
+                    OutlinedButton(
+                        onClick = { showDeleteDialog = true },
+                        enabled = !isDeletingAccount,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("settings_delete_account_button"),
+                    ) {
+                        if (isDeletingAccount) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(strings.settingsDeletingAccount, style = MaterialTheme.typography.labelLarge)
+                        } else {
+                            Icon(Icons.Rounded.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(strings.settingsDeleteAccount, style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+            }
+
+            // Privacy & Legal Section
+            SettingsSectionLabel(strings.settingsLegalSection)
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    SettingsActionRow(
+                        icon = Icons.Rounded.PrivacyTip,
+                        title = strings.settingsPrivacyPolicy,
+                        value = "",
+                        accent = AuroraTeal,
+                        onClick = { onOpenLegalUrl(com.example.core.LegalLinks.PRIVACY_URL) },
+                        modifier = Modifier.testTag("settings_privacy_policy_row"),
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                    SettingsActionRow(
+                        icon = Icons.Rounded.Description,
+                        title = strings.settingsTermsOfService,
+                        value = "",
+                        accent = AuroraViolet,
+                        onClick = { onOpenLegalUrl(com.example.core.LegalLinks.TERMS_URL) },
+                        modifier = Modifier.testTag("settings_terms_row"),
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                    SettingsActionRow(
+                        icon = Icons.Rounded.DeleteForever,
+                        title = strings.settingsDataDeletionPage,
+                        value = "",
+                        accent = AuroraMagenta,
+                        onClick = { onOpenLegalUrl(com.example.core.LegalLinks.DELETE_ACCOUNT_URL) },
+                        modifier = Modifier.testTag("settings_deletion_page_row"),
+                    )
                 }
             }
 
@@ -700,6 +776,46 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(16.dp))
         }
+    }
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.DeleteForever,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                )
+            },
+            title = { Text(strings.settingsDeleteAccountTitle) },
+            text = { Text(strings.settingsDeleteAccountMessage) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteDialog = false
+                        onDeleteAccount()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("confirm_delete_account_button"),
+                ) {
+                    Text(strings.settingsDeleteAccountConfirm)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDeleteDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(strings.cancel)
+                }
+            },
+        )
     }
 }
 

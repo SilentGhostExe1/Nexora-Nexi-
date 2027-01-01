@@ -6,6 +6,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -37,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,6 +68,8 @@ import coil.compose.AsyncImage
 import com.example.BuildConfig
 import com.example.R
 import com.example.core.AppLanguage
+import com.example.core.LegalLinks
+import com.example.core.ShareUtils
 import com.example.core.attemptAutoSignIn
 import com.example.core.onGoogleSignInClicked
 import com.example.core.stringsFor
@@ -74,6 +79,7 @@ import com.example.ui.theme.IndigoSoft
 import com.example.ui.theme.TealElectric
 import kotlinx.coroutines.delay
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AuthScreen(
     language: AppLanguage,
@@ -123,16 +129,19 @@ fun AuthScreen(
                 .fillMaxSize()
                 .widthIn(max = 520.dp)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 20.dp),
+                .padding(horizontal = 20.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // Top bar: Brand + Language Selector
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Box(
                         modifier = Modifier
                             .size(36.dp)
@@ -150,17 +159,21 @@ fun AuthScreen(
                         )
                     }
                     Spacer(Modifier.width(10.dp))
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = strings.authStudioByline,
                             style = MaterialTheme.typography.labelSmall,
                             color = TealElectric.copy(alpha = 0.85f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -171,14 +184,14 @@ fun AuthScreen(
                 )
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(18.dp))
 
             // Hero 3D Artwork
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(200.dp)
-                    .clip(RoundedCornerShape(36.dp))
+                    .size(168.dp)
+                    .clip(RoundedCornerShape(32.dp))
                     .background(
                         Brush.radialGradient(
                             listOf(
@@ -196,7 +209,7 @@ fun AuthScreen(
                                 IndigoSoft.copy(alpha = 0.5f),
                             )
                         ),
-                        RoundedCornerShape(36.dp),
+                        RoundedCornerShape(32.dp),
                     ),
             ) {
                 AsyncImage(
@@ -207,30 +220,30 @@ fun AuthScreen(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(36.dp)),
+                        .clip(RoundedCornerShape(32.dp)),
                 )
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(18.dp))
 
             Text(
                 text = strings.authTagline,
-                style = MaterialTheme.typography.displaySmall,
+                style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center,
             )
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
 
             Text(
                 text = strings.authSubtitle,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(18.dp))
 
             // Capability Grid (2x2)
             Row(
@@ -357,7 +370,42 @@ fun AuthScreen(
                 }
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(12.dp))
+
+            FlowRow(
+                horizontalArrangement = Arrangement.Center,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                TextButton(
+                    onClick = { ShareUtils.openSafeUrl(context, LegalLinks.PRIVACY_URL) },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("auth_privacy_link"),
+                ) {
+                    Text(
+                        text = strings.settingsPrivacyPolicy,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TealElectric.copy(alpha = 0.9f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                TextButton(
+                    onClick = { ShareUtils.openSafeUrl(context, LegalLinks.TERMS_URL) },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("auth_terms_link"),
+                ) {
+                    Text(
+                        text = strings.settingsTermsOfService,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TealElectric.copy(alpha = 0.9f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
 
             Text(
                 text = "v${BuildConfig.VERSION_NAME} · ${strings.settingsCopyrightNotice}",

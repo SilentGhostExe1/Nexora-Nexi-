@@ -121,7 +121,7 @@ fun LanguageSelectorPill(
                             else Color.Transparent
                         )
                         .clickable { onSelect(lang) }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
                         .testTag("lang_chip_${lang.code}"),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -129,6 +129,8 @@ fun LanguageSelectorPill(
                         text = lang.label,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false,
                         color = if (isSelected) MaterialTheme.colorScheme.onPrimary
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                     )

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="fr" data-lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Politique de confidentialité — Nexora Nexi | Aither Group</title>
+  <meta name="description" content="Politique de confidentialité officielle de l'application Android Nexora Nexi (com.aithergroup.nexoranexi.app) par Aither Group." />
+  <link rel="icon" type="image/png" href="/assets/nexora-logo-120.png" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="/lang.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="/">
+        <img src="/assets/nexora-logo-120.png" alt="Nexora Nexi logo" width="36" height="36" />
+        <span>Nexora Nexi</span>
+      </a>
+      <div class="nav-right">
+        <nav class="nav-links" aria-label="Navigation">
+          <a href="/"><span data-l="fr">Accueil</span><span data-l="es">Inicio</span><span data-l="en">Home</span></a>
+          <a class="active" href="/privacy"><span data-l="fr">Confidentialité</span><span data-l="es">Privacidad</span><span data-l="en">Privacy</span></a>
+          <a href="/terms"><span data-l="fr">Conditions</span><span data-l="es">Términos</span><span data-l="en">Terms</span></a>
+          <a href="/delete-account"><span data-l="fr">Suppression</span><span data-l="es">Eliminar cuenta</span><span data-l="en">Delete data</span></a>
+        </nav>
+        <div class="lang-pill" role="group" aria-label="Language">
+          <button type="button" data-set-lang="fr" aria-pressed="true">FR</button>
+          <button type="button" data-set-lang="es" aria-pressed="false">ES</button>
+          <button type="button" data-set-lang="en" aria-pressed="false">EN</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <article class="doc-card">
+      <!-- FRENCH -->
+      <section data-l="fr">
+        <h1>Politique de confidentialité</h1>
+        <div class="doc-meta">
+          Application : <strong>Nexora Nexi</strong> (<code>com.aithergroup.nexoranexi.app</code>) · Éditeur : <strong>Aither Group</strong> · Dernière mise à jour : <strong>1er janvier 2027</strong>
+        </div>
+        <div class="callout">
+          Nexora Nexi respecte votre vie privée : aucune publicité, aucune revente de données personnelles, et aucun accès OAuth restreint à votre messagerie Gmail ou à votre Google Agenda.
+        </div>
+
+        <h2>1. Qui sommes-nous ?</h2>
+        <p>L'application mobile Android <strong>Nexora Nexi</strong> est éditée par <strong>Aither Group</strong>. Pour toute question relative à vos données personnelles, vous pouvez nous contacter à : <a href="mailto:odsonbidonne@gmail.com">odsonbidonne@gmail.com</a>.</p>
+
+        <h2>2. Données que nous collectons</h2>
+        <ul>
+          <li><strong>Informations de compte Google (Connexion Google)</strong> : lors de la connexion via Google Sign-In, nous recevons uniquement votre identifiant unique Firebase, votre nom d'affichage, votre adresse e-mail et l'URL éventuelle de votre photo de profil (portées standards <code>openid</code>, <code>email</code>, <code>profile</code>).</li>
+          <li><strong>Contenu de votre espace de travail</strong> : projets, tâches, extraits de code, messages de discussion IA, sous-agents, missions autonomes, notes de réunion, ainsi que vos préférences (langue FR/ES/EN et thème clair/sombre). Ces données sont enregistrées de manière isolée dans Google Firebase Firestore sous votre identifiant utilisateur unique.</li>
+          <li><strong>Requêtes envoyées à l'IA</strong> : lorsque vous interagissez avec Agent Duet, Code Live, Studio Média ou les missions autonomes, vos instructions sont traitées via <strong>Firebase AI Logic (Google Gemini)</strong> afin de générer les réponses demandées.</li>
+          <li><strong>Jetons de services tiers (facultatifs)</strong> : si vous connectez volontairement un compte GitHub, Supabase, Vercel, Cloudflare, Buffer ou un webhook personnalisé, vos jetons d'accès sont enregistrés <strong>uniquement sur votre appareil</strong> dans le stockage privé de l'application (jamais partagés avec Aither Group ni vendus) et transmis exclusivement au service que vous avez choisi.</li>
+          <li><strong>Fonctionnalités Gmail &amp; Agenda natives</strong> : la création d'e-mails ou d'événements ouvre simplement votre application locale Android (intentions système <code>mailto:</code> et <code>CalendarContract</code>). Nexora Nexi ne lit ni ne stocke vos e-mails ou votre agenda Google.</li>
+        </ul>
+
+        <h2>3. Autorisations Android demandées</h2>
+        <ul>
+          <li><code>INTERNET</code> et <code>ACCESS_NETWORK_STATE</code> : nécessaires pour la connexion Google, la synchronisation Firebase et les appels IA.</li>
+          <li><code>CAMERA</code> et <code>RECORD_AUDIO</code> *(facultatives)* : utilisées uniquement lorsque vous activez activement le mode Visio ou la dictée vocale. Aucune capture en arrière-plan n'est effectuée.</li>
+          <li><code>POST_NOTIFICATIONS</code> et <code>FOREGROUND_SERVICE_DATA_SYNC</code> *(facultatives)* : utilisées pour afficher l'avancement des missions autonomes en arrière-plan et les alertes de mise à jour.</li>
+        </ul>
+
+        <h2>4. Partage des données et sous-traitants</h2>
+        <p>Nous ne vendons, ne louons ni ne partageons vos données personnelles à des fins publicitaires. Vos données ne sont traitées que par les prestataires techniques strictement nécessaires au fonctionnement de l'application :</p>
+        <ul>
+          <li><strong>Google Firebase (Authentication, Cloud Firestore, App Check, AI Logic)</strong> pour l'authentification, le stockage sécurisé par utilisateur et le traitement IA.</li>
+          <li><strong>Services externes que vous connectez explicitement</strong> (GitHub, Supabase, Vercel, Cloudflare, Buffer ou votre propre webhook) uniquement sur votre action.</li>
+        </ul>
+
+        <h2>5. Sécurité des données</h2>
+        <p>Toutes les communications réseau utilisent le chiffrement HTTPS/TLS. L'accès à Cloud Firestore est protégé par des règles de sécurité strictes garantissant que seul le propriétaire authentifié (<code>request.auth.uid == userId</code>) peut lire ou modifier ses données.</p>
+
+        <h2>6. Conservation et suppression de vos données</h2>
+        <p>Vos données sont conservées tant que votre compte est actif. Vous pouvez supprimer définitivement votre compte ainsi que toutes vos données cloud et locales à tout moment directement depuis l'application (<strong>Paramètres → Compte → Supprimer mon compte</strong>) ou suivre la procédure sur notre page dédiée : <a href="/delete-account">Supprimer mon compte et mes données</a>.</p>
+
+        <h2>7. Vos droits (RGPD / CCPA)</h2>
+        <p>Vous disposez d'un droit d'accès, de rectification, de portabilité et d'effacement de vos données personnelles. Pour exercer ces droits, écrivez-nous à <a href="mailto:odsonbidonne@gmail.com">odsonbidonne@gmail.com</a>. Nous répondons sous 30 jours maximum.</p>
+
+        <h2>8. Protection des mineurs</h2>
+        <p>Nexora Nexi n'est pas destinée aux enfants de moins de 13 ans et ne collecte pas sciemment de données auprès d'eux.</p>
+
+        <h2>9. Modifications</h2>
+        <p>Cette politique peut être mise à jour lors de l'ajout de nouvelles fonctionnalités. Toute modification sera publiée sur cette page avec une date de mise à jour actualisée.</p>
+      </section>
+
+      <!-- SPANISH -->
+      <section data-l="es">
+        <h1>Política de privacidad</h1>
+        <div class="doc-meta">
+          Aplicación: <strong>Nexora Nexi</strong> (<code>com.aithergroup.nexoranexi.app</code>) · Editor: <strong>Aither Group</strong> · Última actualización: <strong>1 de enero de 2027</strong>
+        </div>
+        <div class="callout">
+          Nexora Nexi respeta tu privacidad: sin publicidad, sin venta de datos personales y sin acceso OAuth restringido a Gmail ni Google Calendar.
+        </div>
+
+        <h2>1. Quiénes somos</h2>
+        <p>La aplicación Android <strong>Nexora Nexi</strong> es publicada por <strong>Aither Group</strong>. Para cualquier consulta sobre privacidad, escríbenos a: <a href="mailto:odsonbidonne@gmail.com">odsonbidonne@gmail.com</a>.</p>
+
+        <h2>2. Datos que recopilamos</h2>
+        <ul>
+          <li><strong>Cuenta de Google (Google Sign-In)</strong>: solo tu identificador único de Firebase, nombre para mostrar, correo electrónico y foto de perfil opcional (alcances básicos <code>openid</code>, <code>email</code>, <code>profile</code>).</li>
+          <li><strong>Contenido de tu espacio de trabajo</strong>: proyectos, tareas, fragmentos de código, mensajes de chat IA, subagentes, misiones autónomas, notas de reunión y preferencias (idioma FR/ES/EN y tema oscuro/claro), guardados de forma aislada en Firebase Firestore bajo tu ID de usuario.</li>
+          <li><strong>Solicitudes enviadas a la IA</strong>: tus instrucciones se procesan mediante <strong>Firebase AI Logic (Google Gemini)</strong> para generar las respuestas que solicitas.</li>
+          <li><strong>Tokens de servicios externos (opcionales)</strong>: si conectas voluntariamente GitHub, Supabase, Vercel, Cloudflare, Buffer o un webhook personalizado, tus tokens se guardan <strong>únicamente en tu dispositivo</strong> en el almacenamiento privado de la app y solo se envían al servicio que elegiste.</li>
+          <li><strong>Gmail y Calendario nativos</strong>: los borradores abren directamente tu aplicación local de Android (<code>mailto:</code> y <code>CalendarContract</code>). Nexora Nexi no lee ni almacena tus correos ni tu calendario.</li>
+        </ul>
+
+        <h2>3. Permisos de Android</h2>
+        <ul>
+          <li><code>INTERNET</code> y <code>ACCESS_NETWORK_STATE</code>: para inicio de sesión con Google, sincronización Firebase y solicitudes IA.</li>
+          <li><code>CAMERA</code> y <code>RECORD_AUDIO</code> *(opcionales)*: solo cuando activas Visio o dictado por voz.</li>
+          <li><code>POST_NOTIFICATIONS</code> y <code>FOREGROUND_SERVICE_DATA_SYNC</code> *(opcionales)*: para el progreso de misiones en segundo plano y avisos de actualización.</li>
+        </ul>
+
+        <h2>4. Compartición y seguridad</h2>
+        <p>No vendemos ni compartimos tus datos con fines publicitarios. Todas las conexiones usan HTTPS/TLS y el acceso a Firestore está restringido al propietario autenticado (<code>request.auth.uid == userId</code>).</p>
+
+        <h2>5. Retención y eliminación de cuenta</h2>
+        <p>Puedes eliminar tu cuenta y todos tus datos en cualquier momento desde <strong>Ajustes → Cuenta → Eliminar mi cuenta</strong> o en <a href="/delete-account">Eliminar mi cuenta y mis datos</a>.</p>
+
+        <h2>6. Derechos y contacto</h2>
+        <p>Para ejercer tus derechos de acceso, rectificación o eliminación (RGPD/CCPA), contacta con <a href="mailto:odsonbidonne@gmail.com">odsonbidonne@gmail.com</a>. Responderemos en un plazo máximo de 30 días.</p>
+
+        <h2>7. Menores de edad</h2>
+        <p>Nexora Nexi no está dirigida a menores de 13 años ni recopila conscientemente datos de ellos.</p>
+      </section>
+
+      <!-- ENGLISH -->
+      <section data-l="en">
+        <h1>Privacy Policy</h1>
+        <div class="doc-meta">
+          App: <strong>Nexora Nexi</strong> (<code>com.aithergroup.nexoranexi.app</code>) · Publisher: <strong>Aither Group</strong> · Last updated: <strong>January 1, 2027</strong>
+        </div>
+        <div class="callout">
+          Nexora Nexi respects your privacy: no ads, no selling of personal data, and no restricted OAuth access to Gmail or Google Calendar.
+        </div>
+
+        <h2>1. Who We Are</h2>
+        <p><strong>Nexora Nexi</strong> is an Android application published by <strong>Aither Group</strong>. For any privacy questions or requests, contact us at: <a href="mailto:odsonbidonne@gmail.com">odsonbidonne@gmail.com</a>.</p>
+
+        <h2>2. Data We Collect</h2>
+        <ul>
+          <li><strong>Google Account Information (Google Sign-In)</strong>: when you sign in, we only receive your unique Firebase user ID, display name, email address, and optional profile photo URL (standard <code>openid</code>, <code>email</code>, <code>profile</code> scopes).</li>
+          <li><strong>Workspace Content</strong>: projects, tasks, code snippets, AI chat messages, sub-agents, autonomous missions, meeting notes, and preferences (language FR/ES/EN and dark/light theme), stored strictly under your user ID in Google Firebase Firestore.</li>
+          <li><strong>AI Prompts</strong>: prompts you submit to Agent Duet, Code Live, Media Studio, or autonomous missions are processed through <strong>Firebase AI Logic (Google Gemini)</strong> to generate the requested output.</li>
+          <li><strong>Optional Third-Party Tokens</strong>: if you choose to connect GitHub, Supabase, Vercel, Cloudflare, Buffer, or a custom webhook, credentials are stored <strong>locally on your device</strong> inside app-private storage and sent only to the service you explicitly connected.</li>
+          <li><strong>Native Email &amp; Calendar Drafts</strong>: drafts open directly inside your device's local email or calendar app using standard Android Intents (<code>mailto:</code> and <code>CalendarContract</code>). Nexora Nexi never reads or stores your Gmail inbox or Google Calendar events.</li>
+        </ul>
+
+        <h2>3. Android Permissions</h2>
+        <ul>
+          <li><code>INTERNET</code> &amp; <code>ACCESS_NETWORK_STATE</code>: required for Google Sign-In, Firebase sync, and AI requests.</li>
+          <li><code>CAMERA</code> &amp; <code>RECORD_AUDIO</code> *(optional)*: used solely when you actively launch Visio or voice dictation.</li>
+          <li><code>POST_NOTIFICATIONS</code> &amp; <code>FOREGROUND_SERVICE_DATA_SYNC</code> *(optional)*: used to show background mission progress and optional update alerts.</li>
+        </ul>
+
+        <h2>4. Data Sharing &amp; Service Providers</h2>
+        <p>We do not sell, rent, or trade your personal data for advertising. Data is processed exclusively by infrastructure providers required to operate the app: <strong>Google Firebase</strong> (Authentication, Cloud Firestore, App Check, AI Logic) and any external services you explicitly choose to connect.</p>
+
+        <h2>5. Security</h2>
+        <p>All network traffic is encrypted via HTTPS/TLS. Cloud Firestore enforces strict per-user access control rules so only the authenticated owner (<code>request.auth.uid == userId</code>) can read or write their own data.</p>
+
+        <h2>6. Data Retention &amp; Account Deletion</h2>
+        <p>Your data is retained while your account remains active. You may permanently delete your account and all associated cloud and local data anytime inside the app (<strong>Settings → Account → Delete my account</strong>) or via our dedicated page: <a href="/delete-account">Delete Account &amp; Data</a>.</p>
+
+        <h2>7. Your Privacy Rights (GDPR / CCPA)</h2>
+        <p>You may request access, correction, export, or deletion of your personal data by emailing <a href="mailto:odsonbidonne@gmail.com">odsonbidonne@gmail.com</a>. We respond within 30 days.</p>
+
+        <h2>8. Children's Privacy</h2>
+        <p>Nexora Nexi is not intended for children under 13 and we do not knowingly collect personal information from children.</p>
+
+        <h2>9. Changes to This Policy</h2>
+        <p>We may update this policy as features evolve. Updates will be published on this page with a revised date.</p>
+      </section>
+    </article>
+  </main>
+
+  <footer>
+    <div class="wrap footer-inner">
+      <div>© 2026–2027 Aither Group · Nexora Nexi</div>
+      <div class="footer-links">
+        <a href="/"><span data-l="fr">Accueil</span><span data-l="es">Inicio</span><span data-l="en">Home</span></a>
+        <a href="/terms"><span data-l="fr">Conditions</span><span data-l="es">Términos</span><span data-l="en">Terms</span></a>
+        <a href="/delete-account"><span data-l="fr">Supprimer mon compte</span><span data-l="es">Eliminar cuenta</span><span data-l="en">Delete account</span></a>
+        <a href="mailto:odsonbidonne@gmail.com">odsonbidonne@gmail.com</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

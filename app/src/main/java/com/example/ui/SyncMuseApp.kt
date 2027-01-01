@@ -228,6 +228,7 @@ fun SyncMuseApp(
     val updateNotificationsEnabled by viewModel.updateNotificationsEnabled.collectAsStateWithLifecycle()
     val updateStatusMessage by viewModel.updateStatusMessage.collectAsStateWithLifecycle()
     val configuredUpdateRepo by viewModel.configuredUpdateRepo.collectAsStateWithLifecycle()
+    val isDeletingAccount by viewModel.isDeletingAccount.collectAsStateWithLifecycle()
     val isGitHubConnected = devConnections[DevPlatform.GITHUB]?.isConnected == true
     val isGoogleConnected = isGitHubConnected ||
         webhookConfig.isConnected ||
@@ -829,6 +830,18 @@ fun SyncMuseApp(
                                                 credentialManager = CredentialManager.create(context),
                                                 scope = scope,
                                             )
+                                        },
+                                        isDeletingAccount = isDeletingAccount,
+                                        onDeleteAccount = {
+                                            viewModel.deleteAccountAndData {
+                                                performSignOut(
+                                                    credentialManager = CredentialManager.create(context),
+                                                    scope = scope,
+                                                )
+                                            }
+                                        },
+                                        onOpenLegalUrl = { url ->
+                                            ShareUtils.openSafeUrl(context, url)
                                         },
                                     )
                                 }
