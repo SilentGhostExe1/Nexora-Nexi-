@@ -14,6 +14,8 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.example.R
 import com.example.data.AgentStatus
+import com.example.data.CHAT_CHANNEL_MAIN
+import com.example.data.ExternalLlmFallbackClient
 import com.example.data.MissionDurationMode
 import com.example.data.MissionStatus
 import com.example.data.MissionStepEntry
@@ -21,6 +23,7 @@ import com.example.data.MissionStepState
 import com.example.data.SpeedProfile
 import com.example.data.SyncMuseAiService
 import com.example.data.SyncMuseRepository
+import com.example.data.agentChannelId
 import com.example.data.encodeMissionSteps
 import com.example.data.parseMissionSteps
 import com.google.firebase.Firebase
@@ -200,6 +203,41 @@ class AgentMissionWorker(
             logBuilder.append("[${stamp()}] $line")
         }
 
+        val primaryChannel = if (agentId.isNotBlank()) agentChannelId(agentId) else CHAT_CHANNEL_MAIN
+        val accentKey = existingDoc?.getString("senderAccentKey")?.takeIf { it.isNotBlank() } ?: "cyan"
+
+        suspend fun postReport(
+            detailedBody: String,
+            mainSummary: String? = null,
+        ) {
+            val cleanBody = detailedBody.trim()
+            if (cleanBody.isEmpty()) return
+            runCatching {
+                repo.addChatMessage(
+                    projectId = projectId,
+                    role = "model",
+                    content = cleanBody,
+                    channelId = primaryChannel,
+                    senderAgentId = agentId,
+                    senderAgentName = agentName,
+                    senderAccentKey = accentKey,
+                )
+            }
+            if (primaryChannel != CHAT_CHANNEL_MAIN && !mainSummary.isNullOrBlank()) {
+                runCatching {
+                    repo.addChatMessage(
+                        projectId = projectId,
+                        role = "model",
+                        content = mainSummary.trim(),
+                        channelId = CHAT_CHANNEL_MAIN,
+                        senderAgentId = agentId,
+                        senderAgentName = agentName,
+                        senderAccentKey = accentKey,
+                    )
+                }
+            }
+        }
+
         // Promote to a dataSync Foreground Notification so long-running tasks are respected by Android OS
         runCatching {
             val fgText = if (totalCycles > 1) {
@@ -276,6 +314,20 @@ class AgentMissionWorker(
                     )
                 }
 
+                val planStartMsg = when (lang) {
+                    AppLanguage.FR -> "$agentName démarre « $title » (${steps.size} phases)."
+                    AppLanguage.ES -> "$agentName inicia « $title » (${steps.size} fases)."
+                    AppLanguage.EN -> "$agentName is starting \"$title\" (${steps.size} phases)."
+                }
+                postReport(
+                    detailedBody = when (lang) {
+                        AppLanguage.FR -> "📋 **Rapport · Démarrage**\nMission : **$title**\nJe commence l'analyse du contexte et la planification."
+                        AppLanguage.ES -> "📋 **Informe · Inicio**\nMisión: **$title**\nComienzo el análisis de contexto y la planificación."
+                        AppLanguage.EN -> "📋 **Report · Started**\nMission: **$title**\nStarting context analysis and execution planning."
+                    },
+                    mainSummary = "📋 $planStartMsg",
+                )
+
                 val planStartMs = System.currentTimeMillis()
                 val aiSteps = ai.executeMissionPlan(
                     missionTitle = title,
@@ -318,6 +370,16 @@ class AgentMissionWorker(
                     thoughtDurationMs = accumulatedThoughtMs,
                     stepsText = encodeMissionSteps(detailedSteps),
                 )
+                if (aiSteps.isNotEmpty()) {
+                    val planList = aiSteps.mapIndexed { idx, item -> "${idx + 1}. $item" }.joinToString("\n")
+                    postReport(
+                        detailedBody = when (lang) {
+                            AppLanguage.FR -> "⚙️ **Rapport · Plan prêt (48%)**\nMission : **$title**\n$planList\n\nExécution en cours : $activeLabel"
+                            AppLanguage.ES -> "⚙️ **Informe · Plan listo (48%)**\nMisión: **$title**\n$planList\n\nEjecutando: $activeLabel"
+                            AppLanguage.EN -> "⚙️ **Report · Plan Ready (48%)**\nMission: **$title**\n$planList\n\nNow running: $activeLabel"
+                        }
+                    )
+                }
 
                 val execStartMs = System.currentTimeMillis()
                 val deliverable = ai.executeMissionWork(
@@ -368,6 +430,16 @@ class AgentMissionWorker(
                         incrementCompleted = true,
                     )
                 }
+                val finalBody = deliverable.ifBlank { doneMsg }
+                val summarySnippet = finalBody.replace("\n", " ").trim().take(280)
+                postReport(
+                    detailedBody = when (lang) {
+                        AppLanguage.FR -> "✅ **Rapport · Mission terminée** ($doneMsg)\n**$title**\n\n$finalBody"
+                        AppLanguage.ES -> "✅ **Informe · Misión completada** ($doneMsg)\n**$title**\n\n$finalBody"
+                        AppLanguage.EN -> "✅ **Report · Mission Completed** ($doneMsg)\n**$title**\n\n$finalBody"
+                    },
+                    mainSummary = "✅ **$agentName** · **$title** ($doneMsg)\n$summarySnippet",
+                )
                 AgentNotificationHelper.showMissionUpdate(
                     context = applicationContext,
                     title = "$agentName · $title",
@@ -521,6 +593,21 @@ class AgentMissionWorker(
                         cyclesCompleted = currentCycle,
                         stepsText = encodeMissionSteps(cycleSteps),
                     )
+                    val cycleHighlight = cycleDeliverable.ifBlank { previousResult }.trim().take(420)
+                    postReport(
+                        detailedBody = when (lang) {
+                            AppLanguage.FR -> "🔄 **Rapport · Cycle $currentCycle/$totalCycles terminé**\nMission : **$title**\n$nextLabel\n\n**Avancement :**\n$cycleHighlight"
+                            AppLanguage.ES -> "🔄 **Informe · Ciclo $currentCycle/$totalCycles listo**\nMisión: **$title**\n$nextLabel\n\n**Avance:**\n$cycleHighlight"
+                            AppLanguage.EN -> "🔄 **Report · Cycle $currentCycle/$totalCycles Done**\nMission: **$title**\n$nextLabel\n\n**Progress:**\n$cycleHighlight"
+                        },
+                        mainSummary = "🔄 **$agentName** · $title : Cycle $currentCycle/$totalCycles (${cycleHighlight.replace("\n", " ").take(160)})",
+                    )
+                    AgentNotificationHelper.showMissionUpdate(
+                        context = applicationContext,
+                        title = "$agentName · $title",
+                        body = nextLabel,
+                        notificationId = missionId.hashCode(),
+                    )
                     AgentWorkScheduler.enqueueMission(
                         context = applicationContext,
                         userId = userId,
@@ -550,6 +637,7 @@ class AgentMissionWorker(
                         AppLanguage.EN -> "Autonomous work completed ($totalCycles cycles · $totalElapsed)"
                     }
                     addLog(doneMsg)
+                    val finalSynthesis = cycleDeliverable.ifBlank { previousResult.ifBlank { doneMsg } }
                     repo.updateMissionState(
                         projectId = projectId,
                         missionId = missionId,
@@ -557,7 +645,7 @@ class AgentMissionWorker(
                         progress = 100,
                         currentStep = doneMsg,
                         logs = logBuilder.toString(),
-                        result = cycleDeliverable.ifBlank { previousResult.ifBlank { doneMsg } },
+                        result = finalSynthesis,
                         startedAtMs = startedAtMs,
                         finishedAtMs = finishedAtMs,
                         thoughtDurationMs = accumulatedThoughtMs,
@@ -573,6 +661,14 @@ class AgentMissionWorker(
                             incrementCompleted = true,
                         )
                     }
+                    postReport(
+                        detailedBody = when (lang) {
+                            AppLanguage.FR -> "✅ **Rapport final · $doneMsg**\n**$title**\n\n$finalSynthesis"
+                            AppLanguage.ES -> "✅ **Informe final · $doneMsg**\n**$title**\n\n$finalSynthesis"
+                            AppLanguage.EN -> "✅ **Final Report · $doneMsg**\n**$title**\n\n$finalSynthesis"
+                        },
+                        mainSummary = "✅ **$agentName** · **$title** ($doneMsg)\n${finalSynthesis.replace("\n", " ").trim().take(260)}",
+                    )
                     AgentNotificationHelper.showMissionUpdate(
                         context = applicationContext,
                         title = "$agentName · $title",
@@ -584,7 +680,7 @@ class AgentMissionWorker(
             }
         } catch (e: Exception) {
             Log.w(TAG, "Background mission failed (attempt $runAttemptCount)", e)
-            val errLine = "Erreur: ${e.localizedMessage ?: "réseau"}"
+            val errLine = ExternalLlmFallbackClient.sanitizeErrorSummary(e, lang)
             addLog(errLine)
             if (runAttemptCount < 2) {
                 repo.updateMissionState(
@@ -619,6 +715,20 @@ class AgentMissionWorker(
                         currentTask = "",
                     )
                 }
+                postReport(
+                    detailedBody = when (lang) {
+                        AppLanguage.FR -> "⚠️ **Rapport · Mission interrompue**\nMission : **$title**\nMotif : $errLine"
+                        AppLanguage.ES -> "⚠️ **Informe · Misión interrumpida**\nMisión: **$title**\nMotivo: $errLine"
+                        AppLanguage.EN -> "⚠️ **Report · Mission Paused/Failed**\nMission: **$title**\nReason: $errLine"
+                    },
+                    mainSummary = "⚠️ **$agentName** · $title : $errLine",
+                )
+                AgentNotificationHelper.showMissionUpdate(
+                    context = applicationContext,
+                    title = "$agentName · $title",
+                    body = errLine,
+                    notificationId = missionId.hashCode(),
+                )
                 Result.failure()
             }
         }

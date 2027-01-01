@@ -6,6 +6,7 @@ import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.Content
+import com.google.firebase.ai.type.FirebaseAIException
 import com.google.firebase.ai.type.QuotaExceededException
 import com.google.firebase.ai.type.RequestTimeoutException
 import com.google.firebase.ai.type.Schema
@@ -277,36 +278,59 @@ class SyncMuseAiService {
         if (e is RequestTimeoutException || e is QuotaExceededException) {
             return true
         }
-        if (e is ServerException) {
+        if (e is ServerException || e is FirebaseAIException) {
             val message = e.message.orEmpty().lowercase()
-            if ("app check" in message || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message)) {
+            if (NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message) && "quota" !in message && "app check" !in message) {
                 return false
             }
-            return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message) ||
-                TRANSIENT_SERVER_ERROR_PHRASES.any { phrase -> phrase in message }
+            return true
         }
-        return false
+        val msg = e.message.orEmpty().lowercase()
+        return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(msg) ||
+            TRANSIENT_SERVER_ERROR_PHRASES.any { phrase -> phrase in msg }
     }
 
     private suspend fun <T> runWithFallback(
         primary: GenerativeModel,
         fallback: GenerativeModel,
+        externalFallback: (suspend () -> T)? = null,
         block: suspend (GenerativeModel) -> T,
     ): T {
+        var lastError: Exception? = null
         try {
             return withTimeout(PRIMARY_TIMEOUT_MS) { block(primary) }
         } catch (e: TimeoutCancellationException) {
             currentCoroutineContext().ensureActive()
+            lastError = e
             Log.w(TAG, "Primary model timed out after ${PRIMARY_TIMEOUT_MS}ms; falling back", e)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (!isTransientAiFailure(e)) {
+            if (!isTransientAiFailure(e) && (externalFallback == null || !ExternalLlmFallbackClient.hasAnyFallbackProvider())) {
                 throw e
             }
-            Log.w(TAG, "Primary model hit transient error; falling back", e)
+            lastError = e
+            Log.w(TAG, "Primary model failed; trying Gemini fallback", e)
         }
-        return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallback) }
+
+        try {
+            return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallback) }
+        } catch (e: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
+            lastError = e
+            Log.w(TAG, "Secondary Gemini model timed out", e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            lastError = e
+            Log.w(TAG, "Secondary Gemini model failed; checking Groq/OpenRouter fallback", e)
+        }
+
+        if (externalFallback != null && ExternalLlmFallbackClient.hasAnyFallbackProvider()) {
+            Log.i(TAG, "Routing request to Groq/OpenRouter fallback providers")
+            return externalFallback()
+        }
+        throw lastError ?: IllegalStateException("AI request failed.")
     }
 
     private fun languageInstruction(language: AppLanguage): String = when (language) {
@@ -348,15 +372,21 @@ class SyncMuseAiService {
             appendLine(chatConcisenessDirective())
             appendLine(languageInstruction(language))
             appendLine("Use light Markdown (**bold** or short bullets) only when it makes scanning faster.")
+            appendLine(
+                "CROSS-CHAT & CROSS-SPACE SYNC: You have unified real-time memory across ALL chat channels (Main, Group, and every Agent 1-on-1 channel) AND across ALL user workspaces shown in Workspace Context. When coordinating or reporting status, reference relevant agent activity, active missions, or findings from any channel or workspace seamlessly."
+            )
             if (autoSpawnEnabled) {
                 appendLine()
-                appendLine("AUTONOMOUS SUB-AGENT CREATION:")
-                appendLine("You can autonomously create specialized sub-agents whenever the user asks for a team or a multi-step goal clearly benefits from specialists.")
-                appendLine("State it in 1 short line and append ONE fenced block at the VERY END:")
+                appendLine("AUTONOMOUS SUB-AGENT CREATION (STRICTLY ON EXPLICIT REQUEST ONLY):")
+                appendLine("ONLY emit a ```syncmuse-agents block when the user EXPLICITLY asks you to create, add, recruit, or generate NEW agents or a NEW team.")
+                appendLine("NEVER create new agents merely because the user mentions the word 'agent', asks about existing agents, asks for a status report, or discusses tasks.")
+                appendLine("When explicitly requested, state it in 1 short line and append ONE fenced block at the VERY END:")
                 appendLine("```syncmuse-agents")
                 appendLine("""{"agents":[{"name":"Atlas","role":"CODE","roleTitle":"Spécialiste GitHub & CI","instructions":"Concise focused system prompt","accentKey":"cyan","suggestedMissionTitle":"Optional short mission title","suggestedMissionPrompt":"Optional mission prompt"}]}""")
                 appendLine("```")
                 appendLine("Allowed roles: RESEARCH, CODE, WRITER, SOCIAL, PLANNER, ANALYST, CUSTOM. Allowed accentKey: cyan, violet, magenta, amber, rose, emerald.")
+            } else {
+                appendLine("DO NOT emit ```syncmuse-agents blocks or create new sub-agents.")
             }
             appendLine()
             appendLine("MEDIA CREATION & PUBLISH TOOL (IMAGES & VIDEO REELS):")
@@ -376,8 +406,8 @@ class SyncMuseAiService {
             appendLine("Use durationMode \"OVERNIGHT\" (6-12h) or \"MULTI_HOURS\" (2-5h) and targetHours integer (2..12).")
             if (!projectContext.isNullOrBlank()) {
                 appendLine()
-                appendLine("Current Workspace Context:")
-                appendLine(projectContext.take(3500))
+                appendLine("Synchronized Workspace & Cross-Space Context:")
+                appendLine(projectContext.take(5500))
             }
         }
 
@@ -388,24 +418,39 @@ class SyncMuseAiService {
             content("model") {
                 text(
                     when (language) {
-                        AppLanguage.FR -> "Compris. Réponses courtes, directes et utiles en français."
-                        AppLanguage.ES -> "Entendido. Respuestas cortas, directas y útiles en español."
-                        AppLanguage.EN -> "Understood. Short, direct, high-signal replies in English."
+                        AppLanguage.FR -> "Compris. Réponses courtes, directes et synchronisées sur tous les chats et espaces."
+                        AppLanguage.ES -> "Entendido. Respuestas breves, directas y sincronizadas entre chats y espacios."
+                        AppLanguage.EN -> "Understood. Short, direct replies synchronized across all chats and spaces."
                     }
                 )
             }
         )
 
-        // Include last 12 turns for crisp latency and continuity
-        historyMessages.takeLast(12).forEach { msg ->
-            if (msg.content.isNotBlank()) {
-                val role = if (msg.role == "model") "model" else "user"
-                chatHistory.add(content(role) { text(msg.content) })
+        val externalMessages = buildList {
+            add(LlmChatMessage("system", personaPrefix))
+            historyMessages.takeLast(12).forEach { msg ->
+                if (msg.content.isNotBlank()) {
+                    val geminiRole = if (msg.role == "model") "model" else "user"
+                    chatHistory.add(content(geminiRole) { text(msg.content) })
+                    add(
+                        LlmChatMessage(
+                            role = if (msg.role == "model") "assistant" else "user",
+                            content = msg.content,
+                        )
+                    )
+                }
             }
+            add(LlmChatMessage("user", userPrompt))
         }
 
         val (primary, fallback) = pairForSpeed(speedProfile)
-        return runWithFallback(primary, fallback) { model ->
+        return runWithFallback(
+            primary = primary,
+            fallback = fallback,
+            externalFallback = {
+                ExternalLlmFallbackClient.streamWithFallbacks(externalMessages, onDelta)
+            },
+        ) { model ->
             val chat = model.startChat(history = chatHistory)
             val buffer = StringBuilder()
             chat.sendMessageStream(userPrompt).collect { chunk ->
@@ -438,6 +483,7 @@ class SyncMuseAiService {
                 appendLine("Custom instructions: ${agent.instructions.take(1400)}")
             }
             appendLine("This is a private 1-on-1 chat with the user. Stay strictly in character as ${agent.name} and focus on your specialty.")
+            appendLine("CROSS-CHAT & CROSS-SPACE SYNC + LIVE REPORTING: You are fully synchronized with Main Chat, Group Chat, teammate agents, and all other workspaces listed in Workspace Context. Always give a crisp status report of what you are doing, what teammates/missions are executing, and your next concrete action whenever relevant.")
             appendLine("MEDIA & PUBLISH TOOL: If the user asks you to generate an image or video reel (and optionally publish/post it to an account), confirm in 1 short line and append:")
             appendLine("```syncmuse-media")
             appendLine("""{"type":"VIDEO","title":"Short title","prompt":"Detailed English visual generation prompt","aspect":"9:16","publishTarget":"INSTAGRAM","caption":"Optional post caption if requested"}""")
@@ -451,8 +497,8 @@ class SyncMuseAiService {
             appendLine(languageInstruction(language))
             if (!projectContext.isNullOrBlank()) {
                 appendLine()
-                appendLine("Workspace Context:")
-                appendLine(projectContext.take(2500))
+                appendLine("Synchronized Workspace & Cross-Space Context:")
+                appendLine(projectContext.take(4500))
             }
         }
 
@@ -462,23 +508,39 @@ class SyncMuseAiService {
             content("model") {
                 text(
                     when (language) {
-                        AppLanguage.FR -> "Prêt. Ici ${agent.name} (${agent.roleTitle}), réponses courtes et ciblées."
-                        AppLanguage.ES -> "Listo. Soy ${agent.name} (${agent.roleTitle}), respuestas breves y directas."
-                        AppLanguage.EN -> "Ready. ${agent.name} (${agent.roleTitle}) here — short, focused answers."
+                        AppLanguage.FR -> "Prêt. Ici ${agent.name} (${agent.roleTitle}), synchronisé sur tous vos espaces et prêt à faire rapport."
+                        AppLanguage.ES -> "Listo. Soy ${agent.name} (${agent.roleTitle}), sincronizado en todos tus espacios."
+                        AppLanguage.EN -> "Ready. ${agent.name} (${agent.roleTitle}) here — synced across spaces and ready to report."
                     }
                 )
             }
         )
 
-        historyMessages.takeLast(12).forEach { msg ->
-            if (msg.content.isNotBlank()) {
-                val role = if (msg.role == "model") "model" else "user"
-                chatHistory.add(content(role) { text(msg.content) })
+        val externalMessages = buildList {
+            add(LlmChatMessage("system", personaPrefix))
+            historyMessages.takeLast(12).forEach { msg ->
+                if (msg.content.isNotBlank()) {
+                    val geminiRole = if (msg.role == "model") "model" else "user"
+                    chatHistory.add(content(geminiRole) { text(msg.content) })
+                    add(
+                        LlmChatMessage(
+                            role = if (msg.role == "model") "assistant" else "user",
+                            content = msg.content,
+                        )
+                    )
+                }
             }
+            add(LlmChatMessage("user", userPrompt))
         }
 
         val (primary, fallback) = pairForSpeed(speedProfile)
-        return runWithFallback(primary, fallback) { model ->
+        return runWithFallback(
+            primary = primary,
+            fallback = fallback,
+            externalFallback = {
+                ExternalLlmFallbackClient.streamWithFallbacks(externalMessages, onDelta)
+            },
+        ) { model ->
             val chat = model.startChat(history = chatHistory)
             val buffer = StringBuilder()
             chat.sendMessageStream(userPrompt).collect { chunk ->
@@ -514,6 +576,7 @@ class SyncMuseAiService {
             appendLine("You are orchestrating a live GROUP CHAT between the user, Nexora Nexi (Main Orchestrator), and the specialized team agents below.")
             appendLine(languageInstruction(language))
             appendLine("CRITICAL BREVITY RULE: Each speaking agent MUST send only 1 to 2 ultra-short, punchy sentences (max ~45 words each). No long paragraphs. No repeating each other. Sound like a fast team Slack/Discord huddle.")
+            appendLine("CROSS-CHAT & CROSS-SPACE SYNC: All agents share memory of Main Chat, 1-on-1 chats, active missions, and all user spaces listed below. Report clearly on what each agent is currently handling.")
             appendLine("MEDIA TOOL: If the user explicitly asks to generate an image or video reel (and optionally publish it), ONE speaker may append ```syncmuse-media {\"type\":\"VIDEO\",\"title\":\"...\",\"prompt\":\"English prompt\",\"aspect\":\"9:16\",\"publishTarget\":\"INSTAGRAM\",\"caption\":\"...\"} ``` at the end of their reply (omit publishTarget/caption unless asked to publish).")
             if (mentionedNames.isNotEmpty()) {
                 appendLine("MENTION PRIORITY: The user explicitly @mentioned: ${mentionedNames.joinToString(", ")}. Those mentioned agents MUST reply directly first.")
@@ -525,12 +588,12 @@ class SyncMuseAiService {
             appendLine("- Nexora Nexi | Role: Main Orchestrator & Coordinator")
             activeAgents.forEach { ag ->
                 val hint = ag.instructions.take(160).ifBlank { ag.role }
-                appendLine("- ${ag.name} | Role: ${ag.roleTitle} (${ag.role}) | Focus: $hint")
+                appendLine("- ${ag.name} | Role: ${ag.roleTitle} (${ag.role}) | Status: ${ag.status} | Focus: $hint")
             }
             if (!projectContext.isNullOrBlank()) {
                 appendLine()
-                appendLine("Workspace Context:")
-                appendLine(projectContext.take(2000))
+                appendLine("Synchronized Workspace & Cross-Space Context:")
+                appendLine(projectContext.take(3500))
             }
             if (historyMessages.isNotEmpty()) {
                 appendLine()
@@ -545,7 +608,16 @@ class SyncMuseAiService {
             appendLine(userPrompt.take(2000))
         }
 
-        val jsonText = runWithFallback(primaryGroupChatModel, fallbackGroupChatModel) { model ->
+        val jsonText = runWithFallback(
+            primary = primaryGroupChatModel,
+            fallback = fallbackGroupChatModel,
+            externalFallback = {
+                ExternalLlmFallbackClient.completeJsonWithFallbacks(
+                    systemPrompt = """Return JSON matching schema: {"turns":[{"agentName":"exact roster name","reply":"concise 1-2 sentence reply"}]}""",
+                    userPrompt = prompt,
+                )
+            },
+        ) { model ->
             val buffer = StringBuilder()
             model.generateContentStream(prompt).collect { chunk ->
                 buffer.append(chunk.text.orEmpty())
@@ -605,7 +677,16 @@ class SyncMuseAiService {
             appendLine("```")
         }
 
-        return runWithFallback(primaryChatModel, fallbackChatModel) { model ->
+        return runWithFallback(
+            primary = primaryChatModel,
+            fallback = fallbackChatModel,
+            externalFallback = {
+                ExternalLlmFallbackClient.streamWithFallbacks(
+                    listOf(LlmChatMessage("user", prompt)),
+                    onDelta,
+                )
+            },
+        ) { model ->
             val buffer = StringBuilder()
             model.generateContentStream(prompt).collect { chunk ->
                 val delta = chunk.text
@@ -633,7 +714,16 @@ class SyncMuseAiService {
             appendLine("Goal: $goal")
         }
 
-        val jsonText = runWithFallback(primaryTasksModel, fallbackTasksModel) { model ->
+        val jsonText = runWithFallback(
+            primary = primaryTasksModel,
+            fallback = fallbackTasksModel,
+            externalFallback = {
+                ExternalLlmFallbackClient.completeJsonWithFallbacks(
+                    systemPrompt = """Return JSON matching schema: {"tasks":[{"title":"string","description":"string","priority":"LOW|MEDIUM|HIGH|URGENT"}]}""",
+                    userPrompt = prompt,
+                )
+            },
+        ) { model ->
             val buffer = StringBuilder()
             model.generateContentStream(prompt).collect { chunk ->
                 buffer.append(chunk.text.orEmpty())
@@ -671,7 +761,16 @@ class SyncMuseAiService {
             appendLine(notes.take(12000))
         }
 
-        val jsonText = runWithFallback(primaryMeetingModel, fallbackMeetingModel) { model ->
+        val jsonText = runWithFallback(
+            primary = primaryMeetingModel,
+            fallback = fallbackMeetingModel,
+            externalFallback = {
+                ExternalLlmFallbackClient.completeJsonWithFallbacks(
+                    systemPrompt = """Return JSON matching schema: {"summary":"string","tasks":[{"title":"string","description":"string","priority":"LOW|MEDIUM|HIGH|URGENT"}]}""",
+                    userPrompt = prompt,
+                )
+            },
+        ) { model ->
             val buffer = StringBuilder()
             model.generateContentStream(prompt).collect { chunk ->
                 buffer.append(chunk.text.orEmpty())
@@ -746,7 +845,16 @@ class SyncMuseAiService {
             appendLine("Source / Instruction:")
             appendLine(sourceContent.take(3000))
         }
-        val jsonText = runWithFallback(primaryActionModel, fallbackActionModel) { model ->
+        val jsonText = runWithFallback(
+            primary = primaryActionModel,
+            fallback = fallbackActionModel,
+            externalFallback = {
+                ExternalLlmFallbackClient.completeJsonWithFallbacks(
+                    systemPrompt = """Return JSON matching schema: {"recipient":"string","subject":"string","body":"string"}""",
+                    userPrompt = prompt,
+                )
+            },
+        ) { model ->
             val buffer = StringBuilder()
             model.generateContentStream(prompt).collect { chunk ->
                 buffer.append(chunk.text.orEmpty())
@@ -779,7 +887,16 @@ class SyncMuseAiService {
             }
             appendLine("Goal: ${goal.take(2000)}")
         }
-        val jsonText = runWithFallback(primaryTeamModel, fallbackTeamModel) { model ->
+        val jsonText = runWithFallback(
+            primary = primaryTeamModel,
+            fallback = fallbackTeamModel,
+            externalFallback = {
+                ExternalLlmFallbackClient.completeJsonWithFallbacks(
+                    systemPrompt = """Return JSON matching schema: {"agents":[{"name":"1-word name","role":"RESEARCH|CODE|WRITER|SOCIAL|PLANNER|ANALYST|CUSTOM","roleTitle":"string","instructions":"string","accentKey":"cyan|violet|magenta|amber|rose|emerald","suggestedMissionTitle":"string","suggestedMissionPrompt":"string"}]}""",
+                    userPrompt = prompt,
+                )
+            },
+        ) { model ->
             val buffer = StringBuilder()
             model.generateContentStream(prompt).collect { chunk ->
                 buffer.append(chunk.text.orEmpty())
@@ -825,7 +942,16 @@ class SyncMuseAiService {
             appendLine("Mission: $missionTitle")
             appendLine("Instructions: ${missionPrompt.take(1500)}")
         }
-        val jsonText = runWithFallback(primaryPlanModel, fallbackPlanModel) { model ->
+        val jsonText = runWithFallback(
+            primary = primaryPlanModel,
+            fallback = fallbackPlanModel,
+            externalFallback = {
+                ExternalLlmFallbackClient.completeJsonWithFallbacks(
+                    systemPrompt = """Return JSON matching schema: {"steps":["step1","step2","step3"]}""",
+                    userPrompt = prompt,
+                )
+            },
+        ) { model ->
             val buffer = StringBuilder()
             model.generateContentStream(prompt).collect { chunk ->
                 buffer.append(chunk.text.orEmpty())
@@ -872,7 +998,15 @@ class SyncMuseAiService {
             appendLine(missionPrompt.take(3500))
         }
         val (primary, fallback) = pairForSpeed(speedProfile)
-        return runWithFallback(primary, fallback) { model ->
+        return runWithFallback(
+            primary = primary,
+            fallback = fallback,
+            externalFallback = {
+                ExternalLlmFallbackClient.streamWithFallbacks(
+                    listOf(LlmChatMessage("user", prompt)),
+                ) {}
+            },
+        ) { model ->
             val buffer = StringBuilder()
             model.generateContentStream(prompt).collect { chunk ->
                 buffer.append(chunk.text.orEmpty())
@@ -924,7 +1058,15 @@ class SyncMuseAiService {
             }
         }
         val (primary, fallback) = pairForSpeed(speedProfile)
-        return runWithFallback(primary, fallback) { model ->
+        return runWithFallback(
+            primary = primary,
+            fallback = fallback,
+            externalFallback = {
+                ExternalLlmFallbackClient.streamWithFallbacks(
+                    listOf(LlmChatMessage("user", prompt)),
+                ) {}
+            },
+        ) { model ->
             val buffer = StringBuilder()
             model.generateContentStream(prompt).collect { chunk ->
                 buffer.append(chunk.text.orEmpty())
@@ -948,9 +1090,18 @@ class SyncMuseAiService {
             appendLine(languageInstruction(language))
             appendLine("Project: $projectName")
             appendLine()
-            appendLine(snapshotContext.take(2800))
+            appendLine(snapshotContext.take(3500))
         }
-        return runWithFallback(fallbackChatModel, primaryChatModel) { model ->
+        return runWithFallback(
+            primary = fallbackChatModel,
+            fallback = primaryChatModel,
+            externalFallback = {
+                ExternalLlmFallbackClient.streamWithFallbacks(
+                    listOf(LlmChatMessage("user", prompt)),
+                    onDelta,
+                )
+            },
+        ) { model ->
             val buffer = StringBuilder()
             model.generateContentStream(prompt).collect { chunk ->
                 val delta = chunk.text
@@ -979,7 +1130,16 @@ class SyncMuseAiService {
             if (agentRole.isNotBlank()) appendLine("Creative style from agent $agentName ($agentRole).")
             appendLine("User request: ${topicPrompt.take(1200)}")
         }
-        val jsonText = runWithFallback(primaryStoryboardModel, fallbackStoryboardModel) { model ->
+        val jsonText = runWithFallback(
+            primary = primaryStoryboardModel,
+            fallback = fallbackStoryboardModel,
+            externalFallback = {
+                ExternalLlmFallbackClient.completeJsonWithFallbacks(
+                    systemPrompt = """Return JSON matching schema: {"scenes":[{"visualPrompt":"English scene description","caption":"2-5 word caption"}]}""",
+                    userPrompt = prompt,
+                )
+            },
+        ) { model ->
             val buffer = StringBuilder()
             model.generateContentStream(prompt).collect { chunk ->
                 buffer.append(chunk.text.orEmpty())

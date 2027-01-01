@@ -48,6 +48,8 @@ jobs:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
             tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
@@ -106,6 +108,16 @@ jobs:
               touch .env
             fi
           fi
+          if [ -n "$OPENROUTER_API_KEY" ]; then
+            grep -v '^OPENROUTER_API_KEY=' .env > .env.tmp || true
+            mv .env.tmp .env
+            printf 'OPENROUTER_API_KEY=%s\n' "$OPENROUTER_API_KEY" >> .env
+          fi
+          if [ -n "$GROQ_API_KEY" ]; then
+            grep -v '^GROQ_API_KEY=' .env > .env.tmp || true
+            mv .env.tmp .env
+            printf 'GROQ_API_KEY=%s\n' "$GROQ_API_KEY" >> .env
+          fi
 
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
@@ -114,32 +126,19 @@ jobs:
             cat << 'EOF' > app/google-services.json
           {
             "project_info": {
-              "project_number": "409390514372",
-              "project_id": "gen-lang-client-0504218991",
-              "storage_bucket": "gen-lang-client-0504218991.firebasestorage.app"
+              "project_number": "469901765109",
+              "project_id": "nexora-nexi",
+              "storage_bucket": "nexora-nexi.firebasestorage.app"
             },
             "client": [
               {
                 "client_info": {
-                  "mobilesdk_app_id": "1:409390514372:android:aeed5bfecafa713821c991",
+                  "mobilesdk_app_id": "1:469901765109:android:pending",
                   "android_client_info": {
-                    "package_name": "com.aithergroup.nexoranexi"
+                    "package_name": "com.aithergroup.nexoranexi.app"
                   }
                 },
-                "oauth_client": [
-                  {
-                    "client_id": "409390514372-sd17br0pfic9hqsefi5nclda6f7op02l.apps.googleusercontent.com",
-                    "client_type": 1,
-                    "android_info": {
-                      "package_name": "com.aithergroup.nexoranexi",
-                      "certificate_hash": "f1544c7b744d1621912e42d72fd985a3eaf531e4"
-                    }
-                  },
-                  {
-                    "client_id": "409390514372-l9n351fkmd5o19qne1d2starg5hbt0cc.apps.googleusercontent.com",
-                    "client_type": 3
-                  }
-                ],
+                "oauth_client": [],
                 "api_key": [
                   {
                     "current_key": "SET_GOOGLE_SERVICES_JSON_SECRET"
@@ -147,12 +146,7 @@ jobs:
                 ],
                 "services": {
                   "appinvite_service": {
-                    "other_platform_oauth_client": [
-                      {
-                        "client_id": "409390514372-l9n351fkmd5o19qne1d2starg5hbt0cc.apps.googleusercontent.com",
-                        "client_type": 3
-                      }
-                    ]
+                    "other_platform_oauth_client": []
                   }
                 }
               }
@@ -203,7 +197,7 @@ jobs:
           draft: false
           prerelease: false
           body: |
-            ## Nexora Nexi v1.0.${{ github.run_number }} (`com.aithergroup.nexoranexi`)
+            ## Nexora Nexi v1.0.${{ github.run_number }} (`com.aithergroup.nexoranexi.app`)
             - **NexoraNexi-release.apk** : APK Release prêt à partager et publier sur **APKPure**
             - **NexoraNexi-release.aab** : Android App Bundle prêt pour **Google Play Store**
             - **NexoraNexi-debug.apk** : APK de test

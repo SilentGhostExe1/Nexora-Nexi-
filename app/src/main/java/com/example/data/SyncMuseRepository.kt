@@ -10,6 +10,7 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -1028,5 +1029,67 @@ class SyncMuseRepository(
             handleFirestoreError(e, OperationType.DELETE, path)
             Result.failure(e)
         }
+    }
+
+    /**
+     * Fetches a concise live digest of sub-agents, missions, and latest messages
+     * across OTHER workspaces so every agent and chat stays synchronized globally.
+     */
+    suspend fun fetchCrossSpaceContextSnapshot(
+        userId: String,
+        activeProjectId: String,
+        projects: List<Project>,
+    ): String {
+        val otherProjects = projects.filter { it.id != activeProjectId }.take(6)
+        if (otherProjects.isEmpty()) return ""
+        return buildString {
+            otherProjects.forEach { proj ->
+                val agentsSnap = runCatching {
+                    agentsCol(userId, proj.id).limit(8).get().await()
+                }.getOrNull()
+                val missionsSnap = runCatching {
+                    missionsCol(userId, proj.id).limit(5).get().await()
+                }.getOrNull()
+                val msgsSnap = runCatching {
+                    messagesCol(userId, proj.id)
+                        .orderBy("createdAt", Query.Direction.DESCENDING)
+                        .limit(4)
+                        .get()
+                        .await()
+                }.getOrNull()
+
+                val agents = agentsSnap?.toObjects(SubAgent::class.java).orEmpty()
+                val missions = missionsSnap?.toObjects(AgentMission::class.java).orEmpty()
+                val msgs = msgsSnap?.toObjects(ChatMessage::class.java).orEmpty().asReversed()
+
+                if (agents.isEmpty() && missions.isEmpty() && msgs.isEmpty()) return@forEach
+
+                appendLine("Workspace « ${proj.name} »:")
+                if (agents.isNotEmpty()) {
+                    appendLine(
+                        "  Agents: " + agents.joinToString(", ") { a ->
+                            val taskNote = a.currentTask.takeIf { it.isNotBlank() }?.let { " -> $it" }.orEmpty()
+                            "${a.name} [${a.roleTitle}, ${a.status}$taskNote]"
+                        }
+                    )
+                }
+                if (missions.isNotEmpty()) {
+                    missions.take(4).forEach { m ->
+                        val step = m.currentStep.take(90)
+                        appendLine("  Mission [${m.status} ${m.progress}%] ${m.agentName}: ${m.title}${if (step.isNotBlank()) " · $step" else ""}")
+                    }
+                }
+                if (msgs.isNotEmpty()) {
+                    msgs.takeLast(3).forEach { msg ->
+                        val ch = msg.channelId.ifBlank { CHAT_CHANNEL_MAIN }
+                        val who = if (msg.role == "user") "User" else msg.senderAgentName.ifBlank { "Nexora Nexi" }
+                        val preview = msg.content.replace("\n", " ").trim().take(120)
+                        if (preview.isNotBlank()) {
+                            appendLine("  Chat ($ch) $who: $preview")
+                        }
+                    }
+                }
+            }
+        }.trim().take(2400)
     }
 }

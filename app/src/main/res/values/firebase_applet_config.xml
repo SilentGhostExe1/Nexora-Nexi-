@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources>
     <string name="firestore_database_id" translatable="false">ai-studio-android-syncmuse-577a8560-ae11-4f46-879c-0f4ffd8fb74c</string>
-    <string name="recaptcha_site_key" translatable="false">6LfY-FUuAAAAACrGpoWcoPs94iAADzlYI16MpYqR</string>
+    <string name="recaptcha_site_key" translatable="false">6LeUc1YuAAAAAHsl8LPQobT3780fUkpnbPU8FNS5</string>
 </resources>

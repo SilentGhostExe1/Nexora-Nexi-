@@ -446,9 +446,7 @@ interface LocalizedStrings {
     val authErrorNoAccount: String
     val authErrorNetwork: String
     val authErrorInterrupted: String
-    val authShaHintLabel: String
-    val authCopyShaBtn: String
-    // App Updates & Signing
+    // App Updates
     val updateAvailableTitle: String
     val updateNewVersionLabel: (String) -> String
     val updateCurrentVsLatest: (String, String) -> String
@@ -464,7 +462,6 @@ interface LocalizedStrings {
     val settingsUpToDateMsg: String
     val settingsUpdateRepoNotSet: String
     val settingsUpdateErrorMsg: String
-    val settingsShaLabel: String
 }
 
 fun stringsFor(lang: AppLanguage): LocalizedStrings = when (lang) {
@@ -905,13 +902,11 @@ private object FrenchStrings : LocalizedStrings {
     override val settingsIntegrationsRow = "Connecteurs & Buffer"
     override val authStudioByline = "Aither Group · Suite IA Autonome"
     override val authErrorPlayServices = "Les services Google Play requis ne sont pas à jour sur cet appareil."
-    override val authErrorConfigMissing = "Configuration Firebase incomplète dans cet APK (vérifiez google-services.json et l'empreinte SHA-1)."
-    override val authErrorShaMismatch = "Connexion refusée après le choix du compte : l'empreinte SHA-1 de cet APK doit être ajoutée dans Firebase."
-    override val authErrorNoAccount = "Aucun compte Google disponible sur l'appareil ou empreinte SHA-1 manquante dans Firebase."
-    override val authErrorNetwork = "Connexion réseau impossible avec Google/Firebase. Vérifiez votre accès Internet et réessayez."
-    override val authErrorInterrupted = "La validation Google a été interrompue après la sélection du compte. Réessayez ou vérifiez l'empreinte SHA-1."
-    override val authShaHintLabel = "SHA-1 de cet APK (à ajouter dans Firebase)"
-    override val authCopyShaBtn = "Copier SHA-1"
+    override val authErrorConfigMissing = "La configuration d'authentification Google est momentanément indisponible."
+    override val authErrorShaMismatch = "La vérification Google a été refusée après la sélection du compte. Réessayez dans un instant."
+    override val authErrorNoAccount = "Aucun compte Google disponible sur cet appareil."
+    override val authErrorNetwork = "Connexion réseau impossible avec Google. Vérifiez votre accès Internet et réessayez."
+    override val authErrorInterrupted = "La connexion Google a été interrompue après la sélection du compte. Veuillez réessayer."
     override val updateAvailableTitle = "Mise à jour disponible"
     override val updateNewVersionLabel: (String) -> String = { v -> "Nexora Nexi $v est prête" }
     override val updateCurrentVsLatest: (String, String) -> String = { curr, next -> "Installée : v$curr  →  Nouvelle : $next" }
@@ -919,7 +914,7 @@ private object FrenchStrings : LocalizedStrings {
     override val updateInstallNowBtn = "Installer"
     override val updateLaterBtn = "Plus tard"
     override val updateSkipVersionBtn = "Ignorer cette version"
-    override val settingsUpdatesSection = "MISES À JOUR & SIGNATURE"
+    override val settingsUpdatesSection = "MISES À JOUR"
     override val settingsUpdateNotifTitle = "Notifications de mise à jour"
     override val settingsUpdateNotifSubtitle = "Vous alerte dès qu'une nouvelle version est publiée pour choisir de l'installer."
     override val settingsCheckUpdateBtn = "Vérifier les mises à jour"
@@ -927,7 +922,6 @@ private object FrenchStrings : LocalizedStrings {
     override val settingsUpToDateMsg = "Votre application est à jour."
     override val settingsUpdateRepoNotSet = "Dépôt GitHub des releases (owner/repo)"
     override val settingsUpdateErrorMsg = "Impossible de vérifier les mises à jour pour le moment."
-    override val settingsShaLabel = "Empreinte SHA-1 active"
 }
 
 private object SpanishStrings : LocalizedStrings {
@@ -1362,13 +1356,11 @@ private object SpanishStrings : LocalizedStrings {
     override val settingsIntegrationsRow = "Conectores y Buffer"
     override val authStudioByline = "Aither Group · Suite IA Autónoma"
     override val authErrorPlayServices = "Se requieren Servicios de Google Play actualizados en este dispositivo."
-    override val authErrorConfigMissing = "Configuración de Firebase incompleta en este APK (verifica google-services.json y SHA-1)."
-    override val authErrorShaMismatch = "Inicio bloqueado tras elegir la cuenta: la huella SHA-1 de este APK aún no está autorizada en Firebase."
-    override val authErrorNoAccount = "No hay cuenta de Google disponible o falta la huella SHA-1 en Firebase."
-    override val authErrorNetwork = "Error de red al conectar con Google/Firebase. Comprueba tu Internet e inténtalo de nuevo."
-    override val authErrorInterrupted = "La validación de Google se interrumpió tras elegir la cuenta. Reintenta o verifica el SHA-1."
-    override val authShaHintLabel = "SHA-1 de este APK (añadir en Firebase)"
-    override val authCopyShaBtn = "Copiar SHA-1"
+    override val authErrorConfigMissing = "La configuración de inicio de sesión con Google no está disponible temporalmente."
+    override val authErrorShaMismatch = "La verificación de Google fue rechazada tras elegir la cuenta. Inténtalo de nuevo."
+    override val authErrorNoAccount = "No hay una cuenta de Google disponible en este dispositivo."
+    override val authErrorNetwork = "Error de red al conectar con Google. Comprueba tu Internet e inténtalo de nuevo."
+    override val authErrorInterrupted = "La conexión con Google se interrumpió tras elegir la cuenta. Vuelve a intentarlo."
     override val updateAvailableTitle = "Actualización disponible"
     override val updateNewVersionLabel: (String) -> String = { v -> "Nexora Nexi $v está lista" }
     override val updateCurrentVsLatest: (String, String) -> String = { curr, next -> "Instalada: v$curr  →  Nueva: $next" }
@@ -1376,7 +1368,7 @@ private object SpanishStrings : LocalizedStrings {
     override val updateInstallNowBtn = "Instalar"
     override val updateLaterBtn = "Más tarde"
     override val updateSkipVersionBtn = "Omitir esta versión"
-    override val settingsUpdatesSection = "ACTUALIZACIONES Y FIRMA"
+    override val settingsUpdatesSection = "ACTUALIZACIONES"
     override val settingsUpdateNotifTitle = "Notificaciones de actualización"
     override val settingsUpdateNotifSubtitle = "Te avisa cuando se publica una nueva versión para elegir si instalarla."
     override val settingsCheckUpdateBtn = "Buscar actualizaciones"
@@ -1384,7 +1376,6 @@ private object SpanishStrings : LocalizedStrings {
     override val settingsUpToDateMsg = "Tu aplicación está actualizada."
     override val settingsUpdateRepoNotSet = "Repositorio GitHub de releases (owner/repo)"
     override val settingsUpdateErrorMsg = "No se pudieron comprobar las actualizaciones ahora."
-    override val settingsShaLabel = "Huella SHA-1 activa"
 }
 
 private object EnglishStrings : LocalizedStrings {
@@ -1819,13 +1810,11 @@ private object EnglishStrings : LocalizedStrings {
     override val settingsIntegrationsRow = "Integrations & Buffer"
     override val authStudioByline = "Aither Group · Autonomous AI Suite"
     override val authErrorPlayServices = "Updated Google Play Services are required on this device."
-    override val authErrorConfigMissing = "Incomplete Firebase configuration in this APK (verify google-services.json and SHA-1)."
-    override val authErrorShaMismatch = "Sign-in blocked after account selection: this APK's SHA-1 fingerprint must be registered in Firebase."
-    override val authErrorNoAccount = "No Google account available on device or SHA-1 fingerprint missing in Firebase."
-    override val authErrorNetwork = "Network error reaching Google/Firebase. Check your Internet connection and retry."
-    override val authErrorInterrupted = "Google verification was interrupted after account selection. Retry or verify the SHA-1 below."
-    override val authShaHintLabel = "This APK's SHA-1 (add to Firebase)"
-    override val authCopyShaBtn = "Copy SHA-1"
+    override val authErrorConfigMissing = "Google Sign-In configuration is currently unavailable."
+    override val authErrorShaMismatch = "Google verification could not complete after account selection. Please try again."
+    override val authErrorNoAccount = "No Google account available on this device."
+    override val authErrorNetwork = "Network error reaching Google. Check your Internet connection and retry."
+    override val authErrorInterrupted = "Google sign-in was interrupted after account selection. Please try again."
     override val updateAvailableTitle = "Update available"
     override val updateNewVersionLabel: (String) -> String = { v -> "Nexora Nexi $v is ready" }
     override val updateCurrentVsLatest: (String, String) -> String = { curr, next -> "Installed: v$curr  →  Latest: $next" }
@@ -1833,7 +1822,7 @@ private object EnglishStrings : LocalizedStrings {
     override val updateInstallNowBtn = "Install"
     override val updateLaterBtn = "Later"
     override val updateSkipVersionBtn = "Skip this version"
-    override val settingsUpdatesSection = "UPDATES & SIGNING"
+    override val settingsUpdatesSection = "UPDATES"
     override val settingsUpdateNotifTitle = "Update notifications"
     override val settingsUpdateNotifSubtitle = "Alerts you when a new version is published so you can choose to install it."
     override val settingsCheckUpdateBtn = "Check for updates"
@@ -1841,5 +1830,4 @@ private object EnglishStrings : LocalizedStrings {
     override val settingsUpToDateMsg = "Your app is up to date."
     override val settingsUpdateRepoNotSet = "GitHub releases repository (owner/repo)"
     override val settingsUpdateErrorMsg = "Unable to check for updates right now."
-    override val settingsShaLabel = "Active SHA-1 fingerprint"
 }

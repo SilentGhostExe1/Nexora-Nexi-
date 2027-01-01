@@ -72,11 +72,13 @@ import com.example.core.WebhookConfig
 import com.example.core.WebhookService
 import com.example.core.stringsFor
 import com.example.data.AiGeneratedTask
+import com.example.data.ExternalLlmFallbackClient
 import com.example.data.GeneratedMediaAsset
 import com.example.data.MediaAspectRatio
 import com.example.data.MediaAssetType
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 sealed interface DataState<out T> {
     data object Loading : DataState<Nothing>
@@ -279,6 +281,9 @@ class SyncMuseViewModel(
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val events: SharedFlow<String> = _events.asSharedFlow()
 
+    private val _crossSpaceContext = MutableStateFlow("")
+    private var lastCrossSpaceFetchMs: Long = 0L
+
     private var profileHydrated = false
     private var autoWorkspaceAttempted = false
     private var duetJob: Job? = null
@@ -437,6 +442,11 @@ class SyncMuseViewModel(
                         if (current == null || projects.none { it.id == current }) {
                             _selectedProjectId.value = projects.firstOrNull()?.id
                         }
+                        if (projects.size > 1) {
+                            refreshCrossSpaceSnapshot(force = false)
+                        } else {
+                            _crossSpaceContext.value = ""
+                        }
                     }
                 }
             }
@@ -444,6 +454,52 @@ class SyncMuseViewModel(
         if (_updateNotificationsEnabled.value) {
             checkForUpdates(manual = false)
         }
+    }
+
+    private suspend fun refreshCrossSpaceSnapshot(force: Boolean) {
+        val projects = (projectsState.value as? DataState.Success)?.data.orEmpty()
+        val activeId = _selectedProjectId.value.orEmpty()
+        if (projects.size <= 1 || activeId.isBlank()) {
+            _crossSpaceContext.value = ""
+            return
+        }
+        val now = System.currentTimeMillis()
+        if (!force && _crossSpaceContext.value.isNotBlank() && now - lastCrossSpaceFetchMs < 15_000L) {
+            return
+        }
+        val fetched = runCatching {
+            withTimeoutOrNull(1400L) {
+                repository.fetchCrossSpaceContextSnapshot(
+                    userId = currentUserId,
+                    activeProjectId = activeId,
+                    projects = projects,
+                )
+            }
+        }.getOrNull()
+        if (fetched != null) {
+            _crossSpaceContext.value = fetched
+            lastCrossSpaceFetchMs = System.currentTimeMillis()
+        }
+    }
+
+    private fun isExplicitAgentCreationRequest(prompt: String): Boolean {
+        val normalized = prompt.trim().lowercase()
+        if (normalized.isBlank()) return false
+        val antiIntent = Regex(
+            """\b(pourquoi|por\s+qu[ée]|why|stop|arr[êe]te|arrete|ne\s+cr[ée]e\s+pas|don['’]t\s+create|do\s+not\s+create|no\s+crees|mentionn?e[rs]?|as\s+cr[ée]{1,2}|created\s+an\s+agent|spawned)\b""",
+            RegexOption.IGNORE_CASE,
+        )
+        if (antiIntent.containsMatchIn(normalized)) return false
+
+        val verbBeforeNoun = Regex(
+            """\b(cr[ée]e[rz]?|cr[ée]er|ajoute[rz]?|ajouter|g[ée]n[èe]re[rz]?|g[ée]n[ée]rer|recrute[rz]?|recruter|fabrique[rz]?|fais[- ]moi|create|add|spawn|build|recruit|generate|crear|añadir|generar|reclutar)\b.{0,40}\b(agents?|sous-?agents?|[ée]quipe|team|equipo|sp[ée]cialistes?|specialists?|bots?)\b""",
+            RegexOption.IGNORE_CASE,
+        )
+        val adjectiveBeforeNoun = Regex(
+            """\b(nouveau|nouvel|nouvelle|new|nuevo|nueva)\s+(sous-?)?(agents?|[ée]quipe|team|equipo|sp[ée]cialistes?|specialists?|bots?)\b""",
+            RegexOption.IGNORE_CASE,
+        )
+        return verbBeforeNoun.containsMatchIn(normalized) || adjectiveBeforeNoun.containsMatchIn(normalized)
     }
 
     private fun unwrapFirestoreException(error: Throwable): FirebaseFirestoreException? =
@@ -465,6 +521,8 @@ class SyncMuseViewModel(
         _homeBriefing.value = AiStreamState.Idle
         _pendingTaskApproval.value = null
         _lastStreamMetrics.value = null
+        lastCrossSpaceFetchMs = 0L
+        viewModelScope.launch { refreshCrossSpaceSnapshot(force = true) }
     }
 
     fun selectChatChannel(channelId: String) {
@@ -623,20 +681,64 @@ class SyncMuseViewModel(
         val snippets = (snippetsState.value as? DataState.Success)?.data.orEmpty()
         val meetings = (meetingsState.value as? DataState.Success)?.data.orEmpty()
         val subAgents = (agentsState.value as? DataState.Success)?.data.orEmpty()
+        val missions = (missionsState.value as? DataState.Success)?.data.orEmpty()
         val privateAgent = if (activeChannel.startsWith("agent_")) {
             val id = activeChannel.removePrefix("agent_")
             subAgents.firstOrNull { it.id == id }
         } else null
+        val allowExplicitSpawn = _autoSpawnAgentsEnabled.value && isExplicitAgentCreationRequest(cleanPrompt)
 
-        val projectContext = if (_duetContextEnabled.value && project != null) {
-            buildString {
-                appendLine("Project: ${project.name}")
+        fun buildSyncedProjectContext(): String? {
+            if (!_duetContextEnabled.value || project == null) return null
+            return buildString {
+                appendLine("Active Workspace: ${project.name}")
                 if (project.description.isNotBlank()) appendLine("Description: ${project.description}")
                 if (subAgents.isNotEmpty()) {
                     appendLine("Active Sub-Agents (${subAgents.size}):")
-                    subAgents.take(8).forEach {
-                        appendLine("- ${it.name} [${it.roleTitle}] (${it.status})")
+                    subAgents.take(10).forEach {
+                        val taskNote = it.currentTask.takeIf { t -> t.isNotBlank() }?.let { t -> " -> $t" }.orEmpty()
+                        appendLine("- ${it.name} [${it.roleTitle}] (${it.status}$taskNote)")
                     }
+                }
+                if (missions.isNotEmpty()) {
+                    appendLine("Active & Recent Missions (${missions.size}):")
+                    missions.take(8).forEach { m ->
+                        val step = m.currentStep.take(100)
+                        val resultSnippet = m.result.replace("\n", " ").trim().take(140)
+                        appendLine("- [${m.status} ${m.progress}%] ${m.agentName}: ${m.title}${if (step.isNotBlank()) " · $step" else ""}")
+                        if (resultSnippet.isNotBlank()) {
+                            appendLine("  Output: $resultSnippet")
+                        }
+                    }
+                }
+                val otherChannelMessages = allMessages
+                    .filter { it.channelId.ifBlank { CHAT_CHANNEL_MAIN } != activeChannel }
+                    .takeLast(14)
+                if (otherChannelMessages.isNotEmpty()) {
+                    appendLine("Synchronized Feed From Other Chats in This Workspace (${otherChannelMessages.size}):")
+                    otherChannelMessages.forEach { msg ->
+                        val ch = msg.channelId.ifBlank { CHAT_CHANNEL_MAIN }
+                        val chLabel = when {
+                            ch == CHAT_CHANNEL_MAIN -> "Main Chat"
+                            ch == CHAT_CHANNEL_GROUP -> "Group Chat"
+                            ch.startsWith("agent_") -> {
+                                val aId = ch.removePrefix("agent_")
+                                val aName = subAgents.firstOrNull { it.id == aId }?.name ?: aId
+                                "DM · $aName"
+                            }
+                            else -> ch
+                        }
+                        val who = if (msg.role == "user") "User" else msg.senderAgentName.ifBlank { "Nexora Nexi" }
+                        val preview = msg.content.replace("\n", " ").trim().take(180)
+                        if (preview.isNotBlank()) {
+                            appendLine("- [$chLabel] $who: $preview")
+                        }
+                    }
+                }
+                val crossSpace = _crossSpaceContext.value
+                if (crossSpace.isNotBlank()) {
+                    appendLine("Other Workspaces Live Sync:")
+                    appendLine(crossSpace)
                 }
                 val connectedDevs = _devConnections.value.values.filter { it.isConnected }
                 if (connectedDevs.isNotEmpty()) {
@@ -654,7 +756,7 @@ class SyncMuseViewModel(
                 }
                 if (snippets.isNotEmpty()) {
                     appendLine("Shared code snippets (${snippets.size}):")
-                    snippets.take(8).forEach {
+                    snippets.take(6).forEach {
                         appendLine("- ${it.title} (${it.language})")
                     }
                 }
@@ -665,9 +767,13 @@ class SyncMuseViewModel(
                     }
                 }
             }
-        } else null
+        }
 
         duetJob = viewModelScope.launch {
+            if (_duetContextEnabled.value) {
+                refreshCrossSpaceSnapshot(force = false)
+            }
+            val projectContext = buildSyncedProjectContext()
             val startedAt = SystemClock.elapsedRealtime()
             val wallStartedAtMs = System.currentTimeMillis()
             var firstTokenMs = 0L
@@ -903,7 +1009,7 @@ class SyncMuseViewModel(
                             projectContext = projectContext,
                             agentMode = _agentMode.value,
                             speedProfile = _speedProfile.value,
-                            autoSpawnEnabled = _autoSpawnAgentsEnabled.value,
+                            autoSpawnEnabled = allowExplicitSpawn,
                             onDelta = { partial ->
                                 val visible = aiService.stripPendingAgentsBlock(partial)
                                 if (firstTokenMs == 0L && visible.isNotBlank()) {
@@ -930,7 +1036,7 @@ class SyncMuseViewModel(
                                 tokensPerSec = (approxTokens / generationSec).toInt().coerceAtLeast(1),
                             )
                             val extra = buildList {
-                                if (autoBlueprints.isNotEmpty()) {
+                                if (allowExplicitSpawn && autoBlueprints.isNotEmpty()) {
                                     add(MissionStepEntry(MissionStepState.DONE, s.autoSpawnCreatedMsg(autoBlueprints.size, autoBlueprints.joinToString(", ") { it.name })))
                                 }
                                 if (mediaCmd != null) add(MissionStepEntry(MissionStepState.DONE, "${s.navMedia}: ${mediaCmd.title}"))
@@ -951,11 +1057,11 @@ class SyncMuseViewModel(
                                 thoughtDurationMs = thoughtMs,
                                 traceSteps = traceText,
                             ).onFailure { e ->
-                                _events.tryEmit(e.localizedMessage ?: "Failed to save AI reply")
+                                _events.tryEmit(ExternalLlmFallbackClient.sanitizeErrorSummary(e, _language.value))
                             }
                             _duetAiState.value = AiStreamState.Idle
 
-                            if (_autoSpawnAgentsEnabled.value && autoBlueprints.isNotEmpty()) {
+                            if (allowExplicitSpawn && autoBlueprints.isNotEmpty()) {
                                 autoCreateSpawnedAgents(projectId, autoBlueprints)
                             }
                             if (missionCmd != null) {
@@ -993,12 +1099,12 @@ class SyncMuseViewModel(
                 }
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "Duet AI timed out", e)
-                _duetAiState.value = AiStreamState.Error("Request timed out. Please retry.")
+                _duetAiState.value = AiStreamState.Error(ExternalLlmFallbackClient.sanitizeErrorSummary(e, _language.value))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Duet AI failed", e)
-                _duetAiState.value = AiStreamState.Error(e.localizedMessage ?: "Nexora Nexi AI error.")
+                _duetAiState.value = AiStreamState.Error(ExternalLlmFallbackClient.sanitizeErrorSummary(e, _language.value))
             } finally {
                 _liveChatExecution.value = null
                 lastPartialDuetText = ""
@@ -1034,7 +1140,7 @@ class SyncMuseViewModel(
             } catch (e: Exception) {
                 Log.e(TAG, "Task preview failed", e)
                 _pendingTaskApproval.value = null
-                _events.tryEmit(e.localizedMessage ?: "Task extraction failed.")
+                _events.tryEmit(ExternalLlmFallbackClient.sanitizeErrorSummary(e, _language.value))
             }
         }
     }
@@ -1524,6 +1630,11 @@ class SyncMuseViewModel(
             appendLine("Missions (${missions.size}):")
             missions.take(6).forEach { appendLine("- [${it.status} ${it.progress}%] ${it.title} (${it.agentName})") }
             appendLine("Agents (${agents.size + 1}): Nexora Nexi + ${agents.joinToString(", ") { "${it.name}(${it.roleTitle})" }}")
+            val crossSpace = _crossSpaceContext.value
+            if (crossSpace.isNotBlank()) {
+                appendLine("Other Workspaces:")
+                appendLine(crossSpace.take(800))
+            }
             if (emails.isNotEmpty()) {
                 appendLine("Unread/Recent Emails (${emails.size}): ${emails.take(3).joinToString(" | ") { it.subject }}")
             }
@@ -1555,7 +1666,7 @@ class SyncMuseViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Home briefing failed", e)
-                _homeBriefing.value = AiStreamState.Error(e.localizedMessage ?: "Briefing error")
+                _homeBriefing.value = AiStreamState.Error(ExternalLlmFallbackClient.sanitizeErrorSummary(e, _language.value))
             }
         }
     }
@@ -1887,7 +1998,7 @@ class SyncMuseViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Spawn team failed", e)
-                _events.tryEmit(e.localizedMessage ?: "Could not spawn agents.")
+                _events.tryEmit(ExternalLlmFallbackClient.sanitizeErrorSummary(e, _language.value))
             } finally {
                 _isSpawningAgents.value = false
             }
@@ -1911,6 +2022,7 @@ class SyncMuseViewModel(
         val finalName = matchedAgent?.name ?: agentName.ifBlank { "Nexora Nexi" }
         val finalRole = matchedAgent?.role ?: "CUSTOM"
         val finalInstructions = matchedAgent?.instructions.orEmpty()
+        val finalAccent = matchedAgent?.accentKey ?: "cyan"
         val effectiveHours = if (durationMode == MissionDurationMode.STANDARD) 0 else targetHours.coerceIn(1, 24)
         val totalCycles = when (durationMode) {
             MissionDurationMode.STANDARD -> 1
@@ -1938,6 +2050,21 @@ class SyncMuseViewModel(
                 totalCycles = totalCycles,
                 startedAtMs = nowMs,
             ).onSuccess { missionId ->
+                val targetChannel = if (agentId.isNotBlank()) agentChannelId(agentId) else CHAT_CHANNEL_MAIN
+                val queuedReport = when (_language.value) {
+                    AppLanguage.FR -> "📌 **Rapport · Mission planifiée**\n**$title** (${if (totalCycles > 1) "$totalCycles cycles · ~${effectiveHours}h" else "Exécution directe"}). Je vous enverrai un compte rendu à chaque étape."
+                    AppLanguage.ES -> "📌 **Informe · Misión programada**\n**$title** (${if (totalCycles > 1) "$totalCycles ciclos · ~${effectiveHours}h" else "Ejecución directa"}). Enviaré un informe en cada etapa."
+                    AppLanguage.EN -> "📌 **Report · Mission Queued**\n**$title** (${if (totalCycles > 1) "$totalCycles cycles · ~${effectiveHours}h" else "Single-pass"}). I will post progress reports as work advances."
+                }
+                repository.addChatMessage(
+                    projectId = projectId,
+                    role = "model",
+                    content = queuedReport,
+                    channelId = targetChannel,
+                    senderAgentId = agentId,
+                    senderAgentName = finalName,
+                    senderAccentKey = finalAccent,
+                )
                 if (effectiveBg) {
                     AgentWorkScheduler.enqueueMission(
                         context = appContext,
@@ -1963,7 +2090,7 @@ class SyncMuseViewModel(
                     }
                 }
             }.onFailure { e ->
-                _events.tryEmit(e.localizedMessage ?: "Failed to create mission")
+                _events.tryEmit(ExternalLlmFallbackClient.sanitizeErrorSummary(e, _language.value))
             }
         }
     }

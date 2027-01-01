@@ -3,8 +3,6 @@ package com.example.core
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.pm.PackageManager
-import android.os.Build
 import android.util.Log
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
@@ -38,43 +36,6 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
-import java.security.MessageDigest
-
-data class AuthFailureInfo(
-    val message: String,
-    val showShaDiagnostic: Boolean = false,
-)
-
-object AppSignatureHelper {
-    fun getAppSha1(context: Context): String? = getSigningDigest(context, "SHA-1")
-
-    fun getAppSha256(context: Context): String? = getSigningDigest(context, "SHA-256")
-
-    @Suppress("DEPRECATION")
-    private fun getSigningDigest(context: Context, algorithm: String): String? {
-        return try {
-            val pm = context.packageManager
-            val pkg = context.packageName
-            val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                val info = pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES)
-                val signingInfo = info.signingInfo ?: return null
-                if (signingInfo.hasMultipleSigners()) {
-                    signingInfo.apkContentsSigners
-                } else {
-                    signingInfo.signingCertificateHistory
-                }
-            } else {
-                pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES).signatures
-            }
-            val certBytes = signatures?.firstOrNull()?.toByteArray() ?: return null
-            val digest = MessageDigest.getInstance(algorithm).digest(certBytes)
-            digest.joinToString(":") { byte -> "%02X".format(byte) }
-        } catch (e: Exception) {
-            Log.w("AppSignatureHelper", "Unable to read $algorithm signature: ${e.message}")
-            null
-        }
-    }
-}
 
 tailrec fun Context?.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -161,30 +122,30 @@ fun onGoogleSignInClicked(
     credentialManager: CredentialManager,
     strings: LocalizedStrings,
     onAuthSuccess: () -> Unit,
-    onAuthError: (AuthFailureInfo) -> Unit,
+    onAuthError: (String) -> Unit,
     scope: CoroutineScope,
 ) {
     val activity = context.findActivity() ?: run {
-        onAuthError(AuthFailureInfo(strings.authErrorConfigMissing, showShaDiagnostic = false))
+        onAuthError(strings.authErrorConfigMissing)
         return
     }
     if (!hasValidGoogleServicesConfig(context)) {
-        onAuthError(AuthFailureInfo(strings.authErrorConfigMissing, showShaDiagnostic = true))
+        onAuthError(strings.authErrorConfigMissing)
         return
     }
     val playAvailability = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(activity)
     if (playAvailability != ConnectionResult.SUCCESS) {
-        onAuthError(AuthFailureInfo(strings.authErrorPlayServices, showShaDiagnostic = false))
+        onAuthError(strings.authErrorPlayServices)
         return
     }
     val clientId = try {
         context.getString(R.string.default_web_client_id)
     } catch (_: Exception) {
-        onAuthError(AuthFailureInfo(strings.authErrorConfigMissing, showShaDiagnostic = true))
+        onAuthError(strings.authErrorConfigMissing)
         return
     }
     if (clientId.isBlank()) {
-        onAuthError(AuthFailureInfo(strings.authErrorConfigMissing, showShaDiagnostic = true))
+        onAuthError(strings.authErrorConfigMissing)
         return
     }
 
@@ -200,7 +161,7 @@ fun onGoogleSignInClicked(
                 Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
                 onAuthSuccess()
             } else {
-                onAuthError(AuthFailureInfo(strings.authErrorConfigMissing, showShaDiagnostic = true))
+                onAuthError(strings.authErrorConfigMissing)
             }
         } catch (e: GetCredentialCancellationException) {
             Log.w("Auth", "Google Sign-In interrupted or cancelled: ${e.message}", e)
@@ -211,18 +172,13 @@ fun onGoogleSignInClicked(
                 detail.contains("config") ||
                 detail.contains("10:") ||
                 detail.contains("failed")
-            onAuthError(
-                AuthFailureInfo(
-                    message = if (isShaOrDevError) strings.authErrorShaMismatch else strings.authErrorInterrupted,
-                    showShaDiagnostic = true,
-                )
-            )
+            onAuthError(if (isShaOrDevError) strings.authErrorShaMismatch else strings.authErrorInterrupted)
         } catch (e: NoCredentialException) {
             Log.w("Auth", "NoCredentialException: ${e.message}", e)
-            onAuthError(AuthFailureInfo(strings.authErrorNoAccount, showShaDiagnostic = true))
+            onAuthError(strings.authErrorNoAccount)
         } catch (e: GetCredentialProviderConfigurationException) {
             Log.e("Auth", "Credential provider config error: ${e.message}", e)
-            onAuthError(AuthFailureInfo(strings.authErrorConfigMissing, showShaDiagnostic = true))
+            onAuthError(strings.authErrorConfigMissing)
         } catch (e: GetCredentialException) {
             Log.e("Auth", "GetCredentialException (${e.type}): ${e.message}", e)
             onAuthError(classifyAuthException(e, strings))
@@ -238,7 +194,7 @@ fun onGoogleSignInClicked(
 private fun classifyAuthException(
     error: Throwable,
     strings: LocalizedStrings,
-): AuthFailureInfo {
+): String {
     val chainText = generateSequence(error) { it.cause }
         .mapNotNull { it.message }
         .joinToString(" | ")
@@ -250,7 +206,7 @@ private fun classifyAuthException(
         ?.statusCode
 
     if (error is FirebaseNetworkException || chainText.contains("network") || chainText.contains("timeout") || apiCode == 7) {
-        return AuthFailureInfo(strings.authErrorNetwork, showShaDiagnostic = false)
+        return strings.authErrorNetwork
     }
 
     if (apiCode == 10 ||
@@ -262,16 +218,14 @@ private fun classifyAuthException(
         chainText.contains("client_id") ||
         chainText.contains("unregistered")
     ) {
-        return AuthFailureInfo(strings.authErrorShaMismatch, showShaDiagnostic = true)
+        return strings.authErrorShaMismatch
     }
 
     if (error is FirebaseAuthException) {
-        val detail = "${error.errorCode}: ${error.localizedMessage ?: strings.authErrorConfigMissing}"
-        return AuthFailureInfo(detail, showShaDiagnostic = true)
+        return "${error.errorCode}: ${error.localizedMessage ?: strings.authErrorConfigMissing}"
     }
 
-    val fallback = error.localizedMessage?.takeIf { it.isNotBlank() } ?: strings.authErrorInterrupted
-    return AuthFailureInfo(fallback, showShaDiagnostic = true)
+    return error.localizedMessage?.takeIf { it.isNotBlank() } ?: strings.authErrorInterrupted
 }
 
 fun performSignOut(
