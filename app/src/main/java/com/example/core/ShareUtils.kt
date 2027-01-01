@@ -15,10 +15,10 @@ import java.io.File
 private const val PREFS_MEETING_LINKS = "syncmuse_meeting_links"
 
 object LegalLinks {
-    const val HOME_URL = "https://nexora-nexi.firebaseapp.com"
-    const val PRIVACY_URL = "https://nexora-nexi.firebaseapp.com/privacy"
-    const val TERMS_URL = "https://nexora-nexi.firebaseapp.com/terms"
-    const val DELETE_ACCOUNT_URL = "https://nexora-nexi.firebaseapp.com/delete-account"
+    const val HOME_URL = "https://silentghostexe1.github.io/Nexora-Nexi-/"
+    const val PRIVACY_URL = "https://silentghostexe1.github.io/Nexora-Nexi-/privacy.html"
+    const val TERMS_URL = "https://silentghostexe1.github.io/Nexora-Nexi-/terms.html"
+    const val DELETE_ACCOUNT_URL = "https://silentghostexe1.github.io/Nexora-Nexi-/delete-account.html"
 }
 
 object ShareUtils {
