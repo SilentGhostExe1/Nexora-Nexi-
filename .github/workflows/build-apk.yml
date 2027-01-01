@@ -121,27 +121,80 @@ jobs:
 
           if [ -n "$GOOGLE_SERVICES_JSON" ] && printf '%s' "$GOOGLE_SERVICES_JSON" | grep -q "com.aithergroup.nexoranexi.app"; then
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
-          elif [ -n "$GOOGLE_SERVICES_JSON" ] && [ -f app/google-services.json ]; then
+            echo "FIREBASE_CONFIG_SOURCE=GitHub Secret GOOGLE_SERVICES_JSON" >> "$GITHUB_ENV"
+          elif [ -n "$GOOGLE_SERVICES_JSON" ] && [ -f app/google-services.json ] && grep -q "com.aithergroup.nexoranexi.app" app/google-services.json; then
             echo "Warning: Ignoring outdated GOOGLE_SERVICES_JSON secret (missing com.aithergroup.nexoranexi.app); keeping repo app/google-services.json."
-          elif [ ! -f app/google-services.json ]; then
-            echo "Warning: app/google-services.json is missing; generating CI fallback."
+            echo "FIREBASE_CONFIG_SOURCE=Dépôt app/google-services.json (secret obsolète ignoré)" >> "$GITHUB_ENV"
+          elif [ -f app/google-services.json ] && grep -q "com.aithergroup.nexoranexi.app" app/google-services.json; then
+            echo "FIREBASE_CONFIG_SOURCE=Dépôt app/google-services.json" >> "$GITHUB_ENV"
+          else
+            echo "Warning: Valid app/google-services.json for com.aithergroup.nexoranexi.app is missing; generating CI fallback with Web Client ID."
             printf '%s\n' '{' \
               '  "project_info": { "project_number": "469901765109", "project_id": "nexora-nexi", "storage_bucket": "nexora-nexi.firebasestorage.app" },' \
               '  "client": [{' \
-              '    "client_info": { "mobilesdk_app_id": "1:469901765109:android:pending", "android_client_info": { "package_name": "com.aithergroup.nexoranexi.app" } },' \
-              '    "oauth_client": [],' \
+              '    "client_info": { "mobilesdk_app_id": "1:469901765109:android:1af83a2bdbaa00dc27d8bc", "android_client_info": { "package_name": "com.aithergroup.nexoranexi.app" } },' \
+              '    "oauth_client": [{ "client_id": "469901765109-kt2658j4h434tpj0k57j9j6c7o7sk796.apps.googleusercontent.com", "client_type": 3 }],' \
               '    "api_key": [{ "current_key": "SET_GOOGLE_SERVICES_JSON_SECRET" }],' \
-              '    "services": { "appinvite_service": { "other_platform_oauth_client": [] } }' \
+              '    "services": { "appinvite_service": { "other_platform_oauth_client": [{ "client_id": "469901765109-kt2658j4h434tpj0k57j9j6c7o7sk796.apps.googleusercontent.com", "client_type": 3 }] } }' \
               '  }],' \
               '  "configuration_version": "1"' \
               '}' > app/google-services.json
+            echo "FIREBASE_CONFIG_SOURCE=Fallback CI (ajoutez GOOGLE_SERVICES_JSON de nexora-nexi pour activer la connexion Google)" >> "$GITHUB_ENV"
           fi
 
-          if [ -n "${RELEASE_SHA1_HEX:-}" ] && grep -qi "$RELEASE_SHA1_HEX" app/google-services.json; then
-            echo "FIREBASE_SHA_STATUS=Synchronisé dans google-services.json" >> "$GITHUB_ENV"
-          else
-            echo "FIREBASE_SHA_STATUS=Ajoutez le SHA-1 ci-dessous dans Firebase Console > Paramètres du projet (pour l'APK Release)" >> "$GITHUB_ENV"
-          fi
+          python3 -c '
+          import json, os, sys
+          path = "app/google-services.json"
+          pkg = "com.aithergroup.nexoranexi.app"
+          default_web_cid = "469901765109-kt2658j4h434tpj0k57j9j6c7o7sk796.apps.googleusercontent.com"
+          with open(path, "r", encoding="utf-8") as f:
+              data = json.load(f)
+          proj_id = data.get("project_info", {}).get("project_id", "")
+          clients = data.get("client", [])
+          target = next((c for c in clients if c.get("client_info", {}).get("android_client_info", {}).get("package_name") == pkg), None)
+          if target is None:
+              print(f"ERROR: {pkg} not found in {path}", file=sys.stderr)
+              sys.exit(1)
+          shared_web = None
+          for c in clients:
+              for oc in c.get("oauth_client", []):
+                  if oc.get("client_type") == 3 and oc.get("client_id"):
+                      shared_web = oc["client_id"]
+                      break
+              if shared_web:
+                  break
+          oauth = target.setdefault("oauth_client", [])
+          has_web = any(oc.get("client_type") == 3 and oc.get("client_id") for oc in oauth)
+          if not has_web:
+              cid = shared_web or (default_web_cid if proj_id == "nexora-nexi" else "")
+              if cid:
+                  oauth.append({"client_id": cid, "client_type": 3})
+                  target.setdefault("services", {}).setdefault("appinvite_service", {}).setdefault("other_platform_oauth_client", [{"client_id": cid, "client_type": 3}])
+                  with open(path, "w", encoding="utf-8") as f:
+                      json.dump(data, f, indent=2)
+                  print(f"Patched missing client_type 3 Web OAuth client into {path} for {pkg}.")
+                  has_web = True
+              else:
+                  print(f"ERROR: Missing client_type 3 Web OAuth client in {path} for project {proj_id}.", file=sys.stderr)
+                  sys.exit(1)
+          api_key = (target.get("api_key") or [{}])[0].get("current_key", "")
+          real_key = bool(api_key) and "SET_GOOGLE_SERVICES_JSON" not in api_key
+          sha_hex = os.environ.get("RELEASE_SHA1_HEX", "").lower()
+          sha_ok = bool(sha_hex) and any(
+              oc.get("client_type") == 1 and oc.get("android_info", {}).get("certificate_hash", "").lower() == sha_hex
+              for oc in oauth
+          )
+          print(f"Firebase JSON check -> project={proj_id}, pkg={pkg}, web_client={has_web}, real_api_key={real_key}, sha1_synced={sha_ok}")
+          env_file = os.environ.get("GITHUB_ENV")
+          if env_file:
+              with open(env_file, "a", encoding="utf-8") as ef:
+                  if not real_key:
+                      ef.write("FIREBASE_SHA_STATUS=Secret GOOGLE_SERVICES_JSON manquant ou obsolète (ajoutez le fichier nexora-nexi)\n")
+                  elif sha_ok:
+                      ef.write("FIREBASE_SHA_STATUS=Synchronisé dans google-services.json\n")
+                  else:
+                      ef.write("FIREBASE_SHA_STATUS=Ajoutez le SHA-1 ci-dessous dans Firebase Console > Paramètres du projet (pour APK Release)\n")
+          '
 
           if [ -f gradlew ]; then
             chmod +x gradlew
@@ -184,6 +237,7 @@ jobs:
             - **NexoraNexi-debug.apk** : APK de test
 
             **Signature :** ${{ env.KEYSTORE_MODE }}
+            **Config Firebase :** ${{ env.FIREBASE_CONFIG_SOURCE }}
             **Firebase Auth :** ${{ env.FIREBASE_SHA_STATUS }}
             **Release SHA-1 :** `${{ env.RELEASE_SHA1 }}`
             **Release SHA-256 :** `${{ env.RELEASE_SHA256 }}`
