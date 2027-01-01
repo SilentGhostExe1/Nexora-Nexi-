@@ -346,3 +346,76 @@ test("Private and group chat message channels validate sender metadata", async (
   );
 });
 
+test("Messages accept timing telemetry and Missions accept multi-hour autonomy fields", async () => {
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const ts = new Date(Date.now() - 2000);
+  await seedAliceProject();
+
+  const projRef = alice.collection("users").doc(ALICE_UID).collection("projects").doc(PROJECT_DOC);
+  await assertSucceeds(
+    projRef.collection("messages").doc("m_trace").set({
+      userId: ALICE_UID,
+      projectId: PROJECT_DOC,
+      role: "model",
+      content: "Executive analysis complete.",
+      channelId: "main",
+      senderAgentId: "",
+      senderAgentName: "Nexora Nexi",
+      senderAccentKey: "cyan",
+      durationMs: 2400,
+      thoughtDurationMs: 900,
+      traceSteps: "DONE|Audit|1",
+      createdAt: ts,
+    })
+  );
+
+  const missionRef = projRef.collection("missions").doc("mis_1");
+  await assertSucceeds(
+    missionRef.set({
+      userId: ALICE_UID,
+      projectId: PROJECT_DOC,
+      agentId: "",
+      agentName: "Nexora Nexi",
+      title: "Overnight Market Research",
+      prompt: "Analyze competitive landscape",
+      status: "QUEUED",
+      progress: 0,
+      currentStep: "Queued",
+      logs: "Initialized",
+      result: "",
+      runInBackground: true,
+      speedProfile: "DEEP",
+      durationMode: "OVERNIGHT",
+      targetHours: 8,
+      startedAtMs: 1700000000000,
+      finishedAtMs: 0,
+      thoughtDurationMs: 0,
+      cyclesCompleted: 0,
+      totalCycles: 6,
+      stepsText: "PENDING|Cycle 1|0",
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  await assertSucceeds(
+    missionRef.update({
+      status: "RUNNING",
+      progress: 35,
+      currentStep: "Cycle 2/6",
+      logs: "Cycle 1 done",
+      cyclesCompleted: 2,
+      thoughtDurationMs: 4200,
+      stepsText: "DONE|Cycle 1|4\nRUNNING|Cycle 2|0",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  await assertFails(
+    missionRef.update({
+      durationMode: "FOREVER",
+      updatedAt: new Date(Date.now() - 300),
+    })
+  );
+});
+

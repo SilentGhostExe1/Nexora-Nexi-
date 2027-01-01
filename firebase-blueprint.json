@@ -217,6 +217,18 @@
           "type": "string",
           "description": "Optional code block content"
         },
+        "durationMs": {
+          "type": "integer",
+          "description": "Optional total generation duration in ms"
+        },
+        "thoughtDurationMs": {
+          "type": "integer",
+          "description": "Optional reasoning duration in ms"
+        },
+        "traceSteps": {
+          "type": "string",
+          "description": "Optional encoded execution steps trace"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -310,6 +322,14 @@
         "result": { "type": "string" },
         "runInBackground": { "type": "boolean" },
         "speedProfile": { "type": "string", "enum": ["FAST", "BALANCED", "DEEP"] },
+        "durationMode": { "type": "string", "enum": ["STANDARD", "MULTI_HOURS", "OVERNIGHT"] },
+        "targetHours": { "type": "integer" },
+        "startedAtMs": { "type": "integer" },
+        "finishedAtMs": { "type": "integer" },
+        "thoughtDurationMs": { "type": "integer" },
+        "cyclesCompleted": { "type": "integer" },
+        "totalCycles": { "type": "integer" },
+        "stepsText": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

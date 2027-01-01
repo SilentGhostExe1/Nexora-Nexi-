@@ -438,6 +438,33 @@ interface LocalizedStrings {
     val settingsCopyrightNotice: String
     val settingsWorkspaceRow: String
     val settingsIntegrationsRow: String
+    // Auth Diagnostics & Studio Copy
+    val authStudioByline: String
+    val authErrorPlayServices: String
+    val authErrorConfigMissing: String
+    val authErrorShaMismatch: String
+    val authErrorNoAccount: String
+    val authErrorNetwork: String
+    val authErrorInterrupted: String
+    val authShaHintLabel: String
+    val authCopyShaBtn: String
+    // App Updates & Signing
+    val updateAvailableTitle: String
+    val updateNewVersionLabel: (String) -> String
+    val updateCurrentVsLatest: (String, String) -> String
+    val updateChoicePrompt: String
+    val updateInstallNowBtn: String
+    val updateLaterBtn: String
+    val updateSkipVersionBtn: String
+    val settingsUpdatesSection: String
+    val settingsUpdateNotifTitle: String
+    val settingsUpdateNotifSubtitle: String
+    val settingsCheckUpdateBtn: String
+    val settingsCheckingUpdates: String
+    val settingsUpToDateMsg: String
+    val settingsUpdateRepoNotSet: String
+    val settingsUpdateErrorMsg: String
+    val settingsShaLabel: String
 }
 
 fun stringsFor(lang: AppLanguage): LocalizedStrings = when (lang) {
@@ -797,7 +824,7 @@ private object FrenchStrings : LocalizedStrings {
     override val chatGroupStarterPrompts = listOf(
         "Faites un point rapide chacun sur nos priorités.",
         "Répartissez-vous le plan de lancement en 3 actions.",
-        "Critiquez mon idée en 1 phrase chacun."
+        "Identifiez le risque majeur de mon plan en 1 phrase chacun."
     )
     override val homeBriefingTitle = "Briefing IA instantané"
     override val homeBriefingSubtitle = "Synthèse en 3 points de vos tâches, missions et messages."
@@ -876,6 +903,31 @@ private object FrenchStrings : LocalizedStrings {
     override val settingsCopyrightNotice = "© 2026–2027 Aither Group · Nexora Nexi. Tous droits réservés."
     override val settingsWorkspaceRow = "Espace actif"
     override val settingsIntegrationsRow = "Connecteurs & Buffer"
+    override val authStudioByline = "Aither Group · Suite IA Autonome"
+    override val authErrorPlayServices = "Les services Google Play requis ne sont pas à jour sur cet appareil."
+    override val authErrorConfigMissing = "Configuration Firebase incomplète dans cet APK (vérifiez google-services.json et l'empreinte SHA-1)."
+    override val authErrorShaMismatch = "Connexion refusée après le choix du compte : l'empreinte SHA-1 de cet APK doit être ajoutée dans Firebase."
+    override val authErrorNoAccount = "Aucun compte Google disponible sur l'appareil ou empreinte SHA-1 manquante dans Firebase."
+    override val authErrorNetwork = "Connexion réseau impossible avec Google/Firebase. Vérifiez votre accès Internet et réessayez."
+    override val authErrorInterrupted = "La validation Google a été interrompue après la sélection du compte. Réessayez ou vérifiez l'empreinte SHA-1."
+    override val authShaHintLabel = "SHA-1 de cet APK (à ajouter dans Firebase)"
+    override val authCopyShaBtn = "Copier SHA-1"
+    override val updateAvailableTitle = "Mise à jour disponible"
+    override val updateNewVersionLabel: (String) -> String = { v -> "Nexora Nexi $v est prête" }
+    override val updateCurrentVsLatest: (String, String) -> String = { curr, next -> "Installée : v$curr  →  Nouvelle : $next" }
+    override val updateChoicePrompt = "Souhaitez-vous installer la nouvelle version maintenant, ou conserver votre version actuelle ?"
+    override val updateInstallNowBtn = "Installer"
+    override val updateLaterBtn = "Plus tard"
+    override val updateSkipVersionBtn = "Ignorer cette version"
+    override val settingsUpdatesSection = "MISES À JOUR & SIGNATURE"
+    override val settingsUpdateNotifTitle = "Notifications de mise à jour"
+    override val settingsUpdateNotifSubtitle = "Vous alerte dès qu'une nouvelle version est publiée pour choisir de l'installer."
+    override val settingsCheckUpdateBtn = "Vérifier les mises à jour"
+    override val settingsCheckingUpdates = "Vérification…"
+    override val settingsUpToDateMsg = "Votre application est à jour."
+    override val settingsUpdateRepoNotSet = "Dépôt GitHub des releases (owner/repo)"
+    override val settingsUpdateErrorMsg = "Impossible de vérifier les mises à jour pour le moment."
+    override val settingsShaLabel = "Empreinte SHA-1 active"
 }
 
 private object SpanishStrings : LocalizedStrings {
@@ -1229,7 +1281,7 @@ private object SpanishStrings : LocalizedStrings {
     override val chatGroupStarterPrompts = listOf(
         "Den un resumen rápido de prioridades cada uno.",
         "Dividan el lanzamiento en 3 acciones clave.",
-        "Critiquen mi idea en 1 frase cada uno."
+        "Identifiquen el mayor riesgo de mi plan en 1 frase cada uno."
     )
     override val homeBriefingTitle = "Resumen IA instantáneo"
     override val homeBriefingSubtitle = "Pulso en 3 puntos de tus tareas, misiones y mensajes."
@@ -1308,6 +1360,31 @@ private object SpanishStrings : LocalizedStrings {
     override val settingsCopyrightNotice = "© 2026–2027 Aither Group · Nexora Nexi. Todos los derechos reservados."
     override val settingsWorkspaceRow = "Espacio activo"
     override val settingsIntegrationsRow = "Conectores y Buffer"
+    override val authStudioByline = "Aither Group · Suite IA Autónoma"
+    override val authErrorPlayServices = "Se requieren Servicios de Google Play actualizados en este dispositivo."
+    override val authErrorConfigMissing = "Configuración de Firebase incompleta en este APK (verifica google-services.json y SHA-1)."
+    override val authErrorShaMismatch = "Inicio bloqueado tras elegir la cuenta: la huella SHA-1 de este APK aún no está autorizada en Firebase."
+    override val authErrorNoAccount = "No hay cuenta de Google disponible o falta la huella SHA-1 en Firebase."
+    override val authErrorNetwork = "Error de red al conectar con Google/Firebase. Comprueba tu Internet e inténtalo de nuevo."
+    override val authErrorInterrupted = "La validación de Google se interrumpió tras elegir la cuenta. Reintenta o verifica el SHA-1."
+    override val authShaHintLabel = "SHA-1 de este APK (añadir en Firebase)"
+    override val authCopyShaBtn = "Copiar SHA-1"
+    override val updateAvailableTitle = "Actualización disponible"
+    override val updateNewVersionLabel: (String) -> String = { v -> "Nexora Nexi $v está lista" }
+    override val updateCurrentVsLatest: (String, String) -> String = { curr, next -> "Instalada: v$curr  →  Nueva: $next" }
+    override val updateChoicePrompt = "¿Quieres descargar e instalar la nueva versión ahora o mantener tu versión actual?"
+    override val updateInstallNowBtn = "Instalar"
+    override val updateLaterBtn = "Más tarde"
+    override val updateSkipVersionBtn = "Omitir esta versión"
+    override val settingsUpdatesSection = "ACTUALIZACIONES Y FIRMA"
+    override val settingsUpdateNotifTitle = "Notificaciones de actualización"
+    override val settingsUpdateNotifSubtitle = "Te avisa cuando se publica una nueva versión para elegir si instalarla."
+    override val settingsCheckUpdateBtn = "Buscar actualizaciones"
+    override val settingsCheckingUpdates = "Buscando…"
+    override val settingsUpToDateMsg = "Tu aplicación está actualizada."
+    override val settingsUpdateRepoNotSet = "Repositorio GitHub de releases (owner/repo)"
+    override val settingsUpdateErrorMsg = "No se pudieron comprobar las actualizaciones ahora."
+    override val settingsShaLabel = "Huella SHA-1 activa"
 }
 
 private object EnglishStrings : LocalizedStrings {
@@ -1651,7 +1728,7 @@ private object EnglishStrings : LocalizedStrings {
     override val chatGroupSubtitle = "Talk live with your entire agent team together."
     override val chatGroupMembersCount: (Int) -> String = { n -> "$n agents" }
     override val chatGroupEmptyTitle = "Team Group Chat"
-    override val chatGroupEmptyNoAgents = "Create sub-agents for multi-agent banter, or start messaging here."
+    override val chatGroupEmptyNoAgents = "Create specialized agents for multi-agent collaboration, or start messaging here."
     override val chatPrivateBadge = "Private 1-on-1"
     override val chatPrivatePlaceholder: (String) -> String = { name -> "Private message to $name…" }
     override val chatGroupPlaceholder = "Message the agent group…"
@@ -1661,7 +1738,7 @@ private object EnglishStrings : LocalizedStrings {
     override val chatGroupStarterPrompts = listOf(
         "Give me a quick 1-line priority update each.",
         "Split this launch into 3 crisp owner actions.",
-        "Roast my plan in 1 sentence each."
+        "Identify the top risk in my plan in 1 sentence each."
     )
     override val homeBriefingTitle = "Instant AI Briefing"
     override val homeBriefingSubtitle = "3-bullet live pulse of your tasks, missions & inbox."
@@ -1740,4 +1817,29 @@ private object EnglishStrings : LocalizedStrings {
     override val settingsCopyrightNotice = "© 2026–2027 Aither Group · Nexora Nexi. All rights reserved."
     override val settingsWorkspaceRow = "Active space"
     override val settingsIntegrationsRow = "Integrations & Buffer"
+    override val authStudioByline = "Aither Group · Autonomous AI Suite"
+    override val authErrorPlayServices = "Updated Google Play Services are required on this device."
+    override val authErrorConfigMissing = "Incomplete Firebase configuration in this APK (verify google-services.json and SHA-1)."
+    override val authErrorShaMismatch = "Sign-in blocked after account selection: this APK's SHA-1 fingerprint must be registered in Firebase."
+    override val authErrorNoAccount = "No Google account available on device or SHA-1 fingerprint missing in Firebase."
+    override val authErrorNetwork = "Network error reaching Google/Firebase. Check your Internet connection and retry."
+    override val authErrorInterrupted = "Google verification was interrupted after account selection. Retry or verify the SHA-1 below."
+    override val authShaHintLabel = "This APK's SHA-1 (add to Firebase)"
+    override val authCopyShaBtn = "Copy SHA-1"
+    override val updateAvailableTitle = "Update available"
+    override val updateNewVersionLabel: (String) -> String = { v -> "Nexora Nexi $v is ready" }
+    override val updateCurrentVsLatest: (String, String) -> String = { curr, next -> "Installed: v$curr  →  Latest: $next" }
+    override val updateChoicePrompt = "Would you like to download and install the new release now, or keep your current version?"
+    override val updateInstallNowBtn = "Install"
+    override val updateLaterBtn = "Later"
+    override val updateSkipVersionBtn = "Skip this version"
+    override val settingsUpdatesSection = "UPDATES & SIGNING"
+    override val settingsUpdateNotifTitle = "Update notifications"
+    override val settingsUpdateNotifSubtitle = "Alerts you when a new version is published so you can choose to install it."
+    override val settingsCheckUpdateBtn = "Check for updates"
+    override val settingsCheckingUpdates = "Checking…"
+    override val settingsUpToDateMsg = "Your app is up to date."
+    override val settingsUpdateRepoNotSet = "GitHub releases repository (owner/repo)"
+    override val settingsUpdateErrorMsg = "Unable to check for updates right now."
+    override val settingsShaLabel = "Active SHA-1 fingerprint"
 }

@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -15,6 +16,7 @@ import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.AP
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.core.AgentNotificationHelper
 import com.example.core.AppLanguage
 import com.example.core.configureAppCheck
 import com.example.data.SyncMuseAiService
@@ -29,22 +31,41 @@ import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 
 class MainActivity : ComponentActivity() {
+    private val openUpdateFromNotification = mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         // STEP 1: Configure App Check with launch intent before any UI or Firebase calls
         configureAppCheck(this, intent)
 
+        openUpdateFromNotification.value =
+            intent?.getBooleanExtra(AgentNotificationHelper.EXTRA_OPEN_UPDATE_DIALOG, false) == true
+
         enableEdgeToEdge()
 
         setContent {
-            SyncMuseRoot()
+            SyncMuseRoot(
+                openUpdateDialogFromNotif = openUpdateFromNotification.value,
+                onConsumeUpdateNotif = { openUpdateFromNotification.value = false },
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(AgentNotificationHelper.EXTRA_OPEN_UPDATE_DIALOG, false)) {
+            openUpdateFromNotification.value = true
         }
     }
 }
 
 @Composable
-private fun SyncMuseRoot() {
+private fun SyncMuseRoot(
+    openUpdateDialogFromNotif: Boolean,
+    onConsumeUpdateNotif: () -> Unit,
+) {
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
     var appLanguage by remember { mutableStateOf(AppLanguage.FR) }
     var isDarkTheme by remember { mutableStateOf(true) }
@@ -93,6 +114,8 @@ private fun SyncMuseRoot() {
                     viewModel = vm,
                     userName = user.displayName ?: user.email?.substringBefore("@") ?: "Nexora Nexi",
                     userEmail = user.email.orEmpty(),
+                    openUpdateDialogFromNotif = openUpdateDialogFromNotif,
+                    onConsumeUpdateNotif = onConsumeUpdateNotif,
                     onLanguageSynced = { appLanguage = it },
                     onThemeSynced = { isDarkTheme = it },
                 )

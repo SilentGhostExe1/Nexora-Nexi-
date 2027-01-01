@@ -16,8 +16,12 @@ android {
     applicationId = "com.aithergroup.nexoranexi"
     minSdk = 24
     targetSdk = 37
-    versionCode = 1
-    versionName = "1.0"
+    val ciVersionCode = providers.gradleProperty("appVersionCode").orNull?.toIntOrNull()
+    val ciVersionName = providers.gradleProperty("appVersionName").orNull?.takeIf { it.isNotBlank() }
+    val ciRepoSlug = (providers.gradleProperty("githubRepo").orNull ?: System.getenv("GITHUB_REPOSITORY") ?: "").trim()
+    versionCode = ciVersionCode ?: 1
+    versionName = ciVersionName ?: "1.0.0"
+    buildConfigField("String", "GITHUB_REPO", "\"${ciRepoSlug.replace("\"", "")}\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

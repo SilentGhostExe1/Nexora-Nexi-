@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,24 +32,36 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Copyright
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.RocketLaunch
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,10 +69,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,6 +82,7 @@ import coil.compose.AsyncImage
 import com.example.BuildConfig
 import com.example.R
 import com.example.core.AppLanguage
+import com.example.core.AppSignatureHelper
 import com.example.core.LocalizedStrings
 import com.example.data.SpeedProfile
 import com.example.ui.components.LanguageSelectorPill
@@ -83,17 +102,29 @@ fun SettingsScreen(
     speedProfile: SpeedProfile,
     autoSpawnEnabled: Boolean,
     isWatchEnabled: Boolean,
+    updateNotificationsEnabled: Boolean,
+    isCheckingUpdates: Boolean,
+    updateStatusMessage: String?,
+    configuredUpdateRepo: String,
+    hasAvailableUpdate: Boolean,
     onLanguageChange: (AppLanguage) -> Unit,
     onToggleTheme: () -> Unit,
     onSpeedChange: (SpeedProfile) -> Unit,
     onToggleAutoSpawn: (Boolean) -> Unit,
     onToggleWatch: (Boolean) -> Unit,
+    onToggleUpdateNotifications: (Boolean) -> Unit,
+    onCheckForUpdates: () -> Unit,
+    onOpenUpdateDialog: () -> Unit,
+    onSaveUpdateRepo: (String) -> Unit,
     onOpenSpaces: () -> Unit,
     onOpenApps: () -> Unit,
     onSignOut: () -> Unit,
 ) {
+    val context = LocalContext.current
     val appName = stringResource(R.string.app_name)
     val versionDisplay = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+    val appSha1 = remember(context) { AppSignatureHelper.getAppSha1(context) }
+    var repoDraft by remember(configuredUpdateRepo) { mutableStateOf(configuredUpdateRepo) }
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -420,6 +451,143 @@ fun SettingsScreen(
                 }
             }
 
+            // App Updates & Notification Control Section
+            SettingsSectionLabel(strings.settingsUpdatesSection)
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(
+                    1.dp,
+                    if (hasAvailableUpdate) AuroraTeal.copy(alpha = 0.65f)
+                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.NotificationsActive,
+                                contentDescription = null,
+                                tint = AuroraTeal,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = strings.settingsUpdateNotifTitle,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = strings.settingsUpdateNotifSubtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = updateNotificationsEnabled,
+                            onCheckedChange = onToggleUpdateNotifications,
+                            modifier = Modifier.testTag("settings_update_notif_switch"),
+                        )
+                    }
+
+                    if (configuredUpdateRepo.isBlank() || BuildConfig.GITHUB_REPO.isBlank()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedTextField(
+                                value = repoDraft,
+                                onValueChange = { repoDraft = it },
+                                label = { Text(strings.settingsUpdateRepoNotSet) },
+                                singleLine = true,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("settings_update_repo_input"),
+                            )
+                            OutlinedButton(
+                                onClick = { onSaveUpdateRepo(repoDraft) },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("settings_save_repo_btn"),
+                            ) {
+                                Text(strings.save)
+                            }
+                        }
+                    }
+
+                    if (!updateStatusMessage.isNullOrBlank()) {
+                        Text(
+                            text = updateStatusMessage,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = if (hasAvailableUpdate) AuroraTeal else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = onCheckForUpdates,
+                            enabled = !isCheckingUpdates,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("settings_check_updates_btn"),
+                        ) {
+                            if (isCheckingUpdates) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(strings.settingsCheckingUpdates)
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.SystemUpdate,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(strings.settingsCheckUpdateBtn)
+                            }
+                        }
+
+                        if (hasAvailableUpdate) {
+                            Button(
+                                onClick = onOpenUpdateDialog,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("settings_open_update_dialog_btn"),
+                            ) {
+                                Text(strings.updateInstallNowBtn)
+                            }
+                        }
+                    }
+                }
+            }
+
             // Account Section
             SettingsSectionLabel(strings.accountTitle)
             Surface(
@@ -488,7 +656,7 @@ fun SettingsScreen(
                 }
             }
 
-            // About & Copyright Section
+            // About, Signature & Copyright Section
             SettingsSectionLabel(strings.settingsAboutSection)
             Surface(
                 shape = RoundedCornerShape(18.dp),
@@ -520,6 +688,58 @@ fun SettingsScreen(
                         value = BuildConfig.APPLICATION_ID,
                         accent = AuroraAmber,
                     )
+                    if (!appSha1.isNullOrBlank()) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Fingerprint,
+                                    contentDescription = null,
+                                    tint = AuroraTeal,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = strings.settingsShaLabel,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        text = appSha1,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = FontFamily.Monospace,
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = {
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    clipboard?.setPrimaryClip(ClipData.newPlainText("NexoraNexi SHA-1", appSha1))
+                                    Toast.makeText(context, strings.copied, Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.testTag("settings_copy_sha_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = strings.copy,
+                                    tint = AuroraTeal,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

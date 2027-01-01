@@ -21,6 +21,13 @@ object AgentNotificationHelper {
     private const val CHANNEL_NAME = "Nexora Nexi Agents"
     private const val CHANNEL_DESC = "Updates from autonomous agents running in background"
 
+    const val CHANNEL_UPDATES_ID = "nexora_updates"
+    private const val CHANNEL_UPDATES_NAME = "Nexora Nexi Updates"
+    private const val CHANNEL_UPDATES_DESC = "Notifications when a new application release is available"
+
+    const val EXTRA_OPEN_UPDATE_DIALOG = "extra_open_update_dialog"
+    const val NOTIFICATION_ID_APP_UPDATE = 9101
+
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
@@ -31,6 +38,22 @@ object AgentNotificationHelper {
                     NotificationManager.IMPORTANCE_DEFAULT,
                 ).apply {
                     description = CHANNEL_DESC
+                }
+                manager.createNotificationChannel(channel)
+            }
+        }
+    }
+
+    fun ensureUpdateChannel(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            if (manager.getNotificationChannel(CHANNEL_UPDATES_ID) == null) {
+                val channel = NotificationChannel(
+                    CHANNEL_UPDATES_ID,
+                    CHANNEL_UPDATES_NAME,
+                    NotificationManager.IMPORTANCE_HIGH,
+                ).apply {
+                    description = CHANNEL_UPDATES_DESC
                 }
                 manager.createNotificationChannel(channel)
             }
@@ -112,6 +135,42 @@ object AgentNotificationHelper {
 
         try {
             NotificationManagerCompat.from(context).notify(notificationId, notification)
+        } catch (_: SecurityException) {
+            // Ignored if permission was revoked at runtime
+        }
+    }
+
+    fun showAppUpdateAvailable(
+        context: Context,
+        title: String,
+        body: String,
+    ) {
+        if (!hasNotificationPermission(context)) return
+        ensureUpdateChannel(context)
+
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_OPEN_UPDATE_DIALOG, true)
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            NOTIFICATION_ID_APP_UPDATE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_UPDATES_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(title.take(80))
+            .setContentText(body.take(180))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body.take(500)))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        try {
+            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_APP_UPDATE, notification)
         } catch (_: SecurityException) {
             // Ignored if permission was revoked at runtime
         }

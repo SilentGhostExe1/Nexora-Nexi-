@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,7 +14,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,12 +31,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,13 +63,18 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import coil.compose.AsyncImage
+import com.example.BuildConfig
 import com.example.R
 import com.example.core.AppLanguage
+import com.example.core.AppSignatureHelper
+import com.example.core.AuthFailureInfo
 import com.example.core.attemptAutoSignIn
 import com.example.core.onGoogleSignInClicked
 import com.example.core.stringsFor
@@ -81,9 +94,10 @@ fun AuthScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
+    val appSha1 = remember(context) { AppSignatureHelper.getAppSha1(context) }
 
     var isLoading by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var authFailure by remember { mutableStateOf<AuthFailureInfo?>(null) }
 
     LaunchedEffect(Unit) {
         delay(250)
@@ -132,7 +146,7 @@ fun AuthScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(36.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(
                                 Brush.linearGradient(listOf(TealElectric, IndigoSoft))
@@ -143,15 +157,23 @@ fun AuthScreen(
                             imageVector = Icons.Rounded.AutoAwesome,
                             contentDescription = null,
                             tint = Color(0xFF061318),
-                            modifier = Modifier.size(19.dp),
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                     Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
+                    Column {
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                        Text(
+                            text = strings.authStudioByline,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TealElectric.copy(alpha = 0.85f),
+                        )
+                    }
                 }
 
                 LanguageSelectorPill(
@@ -160,19 +182,19 @@ fun AuthScreen(
                 )
             }
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(24.dp))
 
-            // Hero 3D Mascot Artwork
+            // Hero 3D Artwork
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(210.dp)
+                    .size(200.dp)
                     .clip(RoundedCornerShape(36.dp))
                     .background(
                         Brush.radialGradient(
                             listOf(
-                                IndigoSoft.copy(alpha = 0.25f),
-                                TealElectric.copy(alpha = 0.12f),
+                                IndigoSoft.copy(alpha = 0.28f),
+                                TealElectric.copy(alpha = 0.14f),
                                 Color.Transparent,
                             )
                         )
@@ -181,8 +203,8 @@ fun AuthScreen(
                         1.dp,
                         Brush.linearGradient(
                             listOf(
-                                TealElectric.copy(alpha = 0.5f),
-                                IndigoSoft.copy(alpha = 0.45f),
+                                TealElectric.copy(alpha = 0.55f),
+                                IndigoSoft.copy(alpha = 0.5f),
                             )
                         ),
                         RoundedCornerShape(36.dp),
@@ -200,16 +222,17 @@ fun AuthScreen(
                 )
             }
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(24.dp))
 
             Text(
                 text = strings.authTagline,
                 style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center,
             )
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
 
             Text(
                 text = strings.authSubtitle,
@@ -218,7 +241,7 @@ fun AuthScreen(
                 textAlign = TextAlign.Center,
             )
 
-            Spacer(Modifier.height(26.dp))
+            Spacer(Modifier.height(24.dp))
 
             // Capability Grid (2x2)
             Row(
@@ -257,44 +280,119 @@ fun AuthScreen(
                 )
             }
 
-            Spacer(Modifier.height(30.dp))
+            Spacer(Modifier.height(26.dp))
 
-            if (errorMessage != null) {
+            val failure = authFailure
+            if (failure != null) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.errorContainer,
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.92f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 14.dp),
+                        .padding(bottom = 16.dp)
+                        .testTag("auth_error_banner"),
                 ) {
-                    Text(
-                        text = errorMessage.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    )
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ErrorOutline,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = failure.message,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                        }
+
+                        if (failure.showShaDiagnostic && !appSha1.isNullOrBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Fingerprint,
+                                            contentDescription = null,
+                                            tint = TealElectric,
+                                            modifier = Modifier.size(15.dp),
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = strings.authShaHintLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                    Text(
+                                        text = appSha1,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = FontFamily.Monospace,
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    OutlinedButton(
+                                        onClick = {
+                                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                            clipboard?.setPrimaryClip(ClipData.newPlainText("NexoraNexi SHA-1", appSha1))
+                                            Toast.makeText(context, strings.copied, Toast.LENGTH_SHORT).show()
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("auth_copy_sha_button"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ContentCopy,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(15.dp),
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(strings.authCopyShaBtn, style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
             Button(
                 onClick = {
-                    errorMessage = null
+                    authFailure = null
                     isLoading = true
                     onGoogleSignInClicked(
                         context = context,
                         credentialManager = credentialManager,
+                        strings = strings,
                         onAuthSuccess = {
                             isLoading = false
                             onAuthSuccess()
                         },
-                        onAuthError = { msg ->
+                        onAuthError = { failureInfo ->
                             isLoading = false
-                            errorMessage = msg
+                            authFailure = failureInfo
                         },
                         scope = scope,
-                        onAuthCancelled = {
-                            isLoading = false
-                        },
                     )
                 },
                 enabled = !isLoading,
@@ -318,6 +416,12 @@ fun AuthScreen(
                     Spacer(Modifier.width(10.dp))
                     Text(strings.signingIn, style = MaterialTheme.typography.titleMedium)
                 } else {
+                    Icon(
+                        imageVector = Icons.Rounded.VerifiedUser,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
                     Text(
                         text = strings.signInWithGoogle,
                         style = MaterialTheme.typography.titleMedium,
@@ -325,6 +429,15 @@ fun AuthScreen(
                     )
                 }
             }
+
+            Spacer(Modifier.height(18.dp))
+
+            Text(
+                text = "v${BuildConfig.VERSION_NAME} · ${strings.settingsCopyrightNotice}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }
@@ -366,6 +479,7 @@ private fun FeatureTile(
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

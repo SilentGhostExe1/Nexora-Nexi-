@@ -92,8 +92,12 @@ jobs:
             echo "KEYSTORE_MODE=Single unified key (same SHA-1/SHA-256 as Firebase)" >> "$GITHUB_ENV"
           fi
 
-          SHA1=$(keytool -list -v -keystore my-upload-key.jks -alias upload -storepass "$SIGN_PASS" | grep -E 'SHA1:|SHA-1:' | head -n1 | sed 's/.*SHA-\?1:[[:space:]]*//' || true)
+          SHA1=$(keytool -list -v -keystore my-upload-key.jks -alias upload -storepass "$SIGN_PASS" | grep -E 'SHA1:|SHA-1:' | head -n1 | sed 's/.*SHA-\?1:[[:space:]]*//' | xargs || true)
+          SHA256=$(keytool -list -v -keystore my-upload-key.jks -alias upload -storepass "$SIGN_PASS" | grep -E 'SHA256:|SHA-256:' | head -n1 | sed 's/.*SHA-\?256:[[:space:]]*//' | xargs || true)
+          SHA1_HEX=$(printf '%s' "$SHA1" | tr -d ':' | tr '[:upper:]' '[:lower:]')
           echo "RELEASE_SHA1=$SHA1" >> "$GITHUB_ENV"
+          echo "RELEASE_SHA256=$SHA256" >> "$GITHUB_ENV"
+          echo "RELEASE_SHA1_HEX=$SHA1_HEX" >> "$GITHUB_ENV"
 
           if [ ! -f .env ]; then
             if [ -f .env.example ]; then
@@ -158,16 +162,23 @@ jobs:
           EOF
           fi
 
+          if [ -n "${RELEASE_SHA1_HEX:-}" ] && grep -qi "$RELEASE_SHA1_HEX" app/google-services.json; then
+            echo "FIREBASE_SHA_STATUS=Synchronisé dans google-services.json" >> "$GITHUB_ENV"
+          else
+            echo "FIREBASE_SHA_STATUS=Ajoutez le SHA-1 ci-dessous dans Firebase Console > Paramètres du projet (pour l'APK Release)" >> "$GITHUB_ENV"
+          fi
+
           if [ -f gradlew ]; then
             chmod +x gradlew
           fi
 
       - name: Build Release APK, Release AAB & Debug APK
         run: |
+          GRADLE_PROPS="-PappVersionCode=${{ github.run_number }} -PappVersionName=1.0.${{ github.run_number }} -PgithubRepo=${{ github.repository }}"
           if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
-            ./gradlew :app:assembleRelease :app:bundleRelease :app:assembleDebug --no-daemon
+            ./gradlew :app:assembleRelease :app:bundleRelease :app:assembleDebug $GRADLE_PROPS --no-daemon
           else
-            gradle :app:assembleRelease :app:bundleRelease :app:assembleDebug --no-daemon
+            gradle :app:assembleRelease :app:bundleRelease :app:assembleDebug $GRADLE_PROPS --no-daemon
           fi
 
       - name: Collect Release & Debug artifacts
@@ -192,13 +203,15 @@ jobs:
           draft: false
           prerelease: false
           body: |
-            ## Nexora Nexi (`com.aithergroup.nexoranexi`)
+            ## Nexora Nexi v1.0.${{ github.run_number }} (`com.aithergroup.nexoranexi`)
             - **NexoraNexi-release.apk** : APK Release prêt à partager et publier sur **APKPure**
             - **NexoraNexi-release.aab** : Android App Bundle prêt pour **Google Play Store**
             - **NexoraNexi-debug.apk** : APK de test
 
             **Signature :** ${{ env.KEYSTORE_MODE }}
+            **Firebase Auth :** ${{ env.FIREBASE_SHA_STATUS }}
             **Release SHA-1 :** `${{ env.RELEASE_SHA1 }}`
+            **Release SHA-256 :** `${{ env.RELEASE_SHA256 }}`
           files: |
             artifacts/NexoraNexi-release.apk
             artifacts/NexoraNexi-release.aab

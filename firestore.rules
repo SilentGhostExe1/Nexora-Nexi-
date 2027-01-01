@@ -88,6 +88,9 @@ service cloud.firestore {
              (!('suggestedCodeTitle' in data) || data.suggestedCodeTitle == null || (data.suggestedCodeTitle is string && data.suggestedCodeTitle.size() <= 120)) &&
              (!('suggestedCodeLang' in data) || data.suggestedCodeLang == null || (data.suggestedCodeLang is string && data.suggestedCodeLang.size() <= 40)) &&
              (!('suggestedCode' in data) || data.suggestedCode == null || (data.suggestedCode is string && data.suggestedCode.size() <= 20000)) &&
+             (!('durationMs' in data) || (data.durationMs is int && data.durationMs >= 0 && data.durationMs <= 86400000)) &&
+             (!('thoughtDurationMs' in data) || (data.thoughtDurationMs is int && data.thoughtDurationMs >= 0 && data.thoughtDurationMs <= 86400000)) &&
+             (!('traceSteps' in data) || (data.traceSteps is string && data.traceSteps.size() <= 4000)) &&
              isValidTimestamp(data.createdAt);
     }
 
@@ -133,6 +136,14 @@ service cloud.firestore {
              data.result is string && data.result.size() <= 16000 &&
              data.runInBackground is bool &&
              data.speedProfile in ['FAST', 'BALANCED', 'DEEP'] &&
+             (!('durationMode' in data) || data.durationMode in ['STANDARD', 'MULTI_HOURS', 'OVERNIGHT']) &&
+             (!('targetHours' in data) || (data.targetHours is int && data.targetHours >= 0 && data.targetHours <= 24)) &&
+             (!('startedAtMs' in data) || (data.startedAtMs is int && data.startedAtMs >= 0)) &&
+             (!('finishedAtMs' in data) || (data.finishedAtMs is int && data.finishedAtMs >= 0)) &&
+             (!('thoughtDurationMs' in data) || (data.thoughtDurationMs is int && data.thoughtDurationMs >= 0)) &&
+             (!('cyclesCompleted' in data) || (data.cyclesCompleted is int && data.cyclesCompleted >= 0 && data.cyclesCompleted <= 100)) &&
+             (!('totalCycles' in data) || (data.totalCycles is int && data.totalCycles >= 1 && data.totalCycles <= 12)) &&
+             (!('stepsText' in data) || (data.stepsText is string && data.stepsText.size() <= 4000)) &&
              isValidTimestamp(data.createdAt) &&
              isValidTimestamp(data.updatedAt);
     }
@@ -241,7 +252,7 @@ service cloud.firestore {
                            isValidId(messageId) &&
                            incoming().userId == request.auth.uid &&
                            incoming().keys().hasAll(['userId', 'projectId', 'role', 'content', 'createdAt']) &&
-                           incoming().keys().hasOnly(['userId', 'projectId', 'role', 'content', 'channelId', 'senderAgentId', 'senderAgentName', 'senderAccentKey', 'suggestedCodeTitle', 'suggestedCodeLang', 'suggestedCode', 'createdAt']) &&
+                           incoming().keys().hasOnly(['userId', 'projectId', 'role', 'content', 'channelId', 'senderAgentId', 'senderAgentName', 'senderAccentKey', 'suggestedCodeTitle', 'suggestedCodeLang', 'suggestedCode', 'durationMs', 'thoughtDurationMs', 'traceSteps', 'createdAt']) &&
                            isValidMessage(incoming(), projectId) &&
                            exists(/databases/$(database)/documents/users/$(userId)/projects/$(projectId));
 
@@ -319,7 +330,7 @@ service cloud.firestore {
                            isValidId(missionId) &&
                            incoming().userId == request.auth.uid &&
                            incoming().keys().hasAll(['userId', 'projectId', 'agentId', 'agentName', 'title', 'prompt', 'status', 'progress', 'currentStep', 'logs', 'result', 'runInBackground', 'speedProfile', 'createdAt', 'updatedAt']) &&
-                           incoming().keys().hasOnly(['userId', 'projectId', 'agentId', 'agentName', 'title', 'prompt', 'status', 'progress', 'currentStep', 'logs', 'result', 'runInBackground', 'speedProfile', 'createdAt', 'updatedAt']) &&
+                           incoming().keys().hasOnly(['userId', 'projectId', 'agentId', 'agentName', 'title', 'prompt', 'status', 'progress', 'currentStep', 'logs', 'result', 'runInBackground', 'speedProfile', 'durationMode', 'targetHours', 'startedAtMs', 'finishedAtMs', 'thoughtDurationMs', 'cyclesCompleted', 'totalCycles', 'stepsText', 'createdAt', 'updatedAt']) &&
                            isValidMission(incoming(), projectId) &&
                            exists(/databases/$(database)/documents/users/$(userId)/projects/$(projectId));
 
@@ -330,7 +341,7 @@ service cloud.firestore {
                            incoming().userId == existing().userId &&
                            incoming().projectId == existing().projectId &&
                            incoming().createdAt == existing().createdAt &&
-                           incoming().diff(existing()).affectedKeys().hasOnly(['agentId', 'agentName', 'title', 'prompt', 'status', 'progress', 'currentStep', 'logs', 'result', 'runInBackground', 'speedProfile', 'updatedAt']);
+                           incoming().diff(existing()).affectedKeys().hasOnly(['agentId', 'agentName', 'title', 'prompt', 'status', 'progress', 'currentStep', 'logs', 'result', 'runInBackground', 'speedProfile', 'durationMode', 'targetHours', 'startedAtMs', 'finishedAtMs', 'thoughtDurationMs', 'cyclesCompleted', 'totalCycles', 'stepsText', 'updatedAt']);
 
           allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(missionId);
         }

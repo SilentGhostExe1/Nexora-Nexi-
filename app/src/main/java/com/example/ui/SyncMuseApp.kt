@@ -1,5 +1,7 @@
 package com.example.ui
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -62,7 +64,9 @@ import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
@@ -74,6 +78,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PermanentDrawerSheet
 import androidx.compose.material3.PermanentNavigationDrawer
@@ -82,6 +87,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -112,8 +118,10 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.example.BuildConfig
 import com.example.R
 import com.example.core.AppLanguage
+import com.example.core.AppReleaseInfo
 import com.example.core.LocalizedStrings
 import com.example.core.performSignOut
 import com.example.core.stringsFor
@@ -163,6 +171,8 @@ fun SyncMuseApp(
     viewModel: SyncMuseViewModel,
     userName: String,
     userEmail: String,
+    openUpdateDialogFromNotif: Boolean = false,
+    onConsumeUpdateNotif: () -> Unit = {},
     onLanguageSynced: (AppLanguage) -> Unit,
     onThemeSynced: (Boolean) -> Unit,
 ) {
@@ -212,12 +222,24 @@ fun SyncMuseApp(
     val isWebhookBusy by viewModel.isWebhookBusy.collectAsStateWithLifecycle()
     val bufferConfig by viewModel.bufferConfig.collectAsStateWithLifecycle()
     val isBufferBusy by viewModel.isBufferBusy.collectAsStateWithLifecycle()
+    val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
+    val showUpdateDialog by viewModel.showUpdateDialog.collectAsStateWithLifecycle()
+    val isCheckingUpdates by viewModel.isCheckingUpdates.collectAsStateWithLifecycle()
+    val updateNotificationsEnabled by viewModel.updateNotificationsEnabled.collectAsStateWithLifecycle()
+    val updateStatusMessage by viewModel.updateStatusMessage.collectAsStateWithLifecycle()
+    val configuredUpdateRepo by viewModel.configuredUpdateRepo.collectAsStateWithLifecycle()
     val isGoogleConnected = !googleAccessToken.isNullOrBlank()
     val isGitHubConnected = devConnections[DevPlatform.GITHUB]?.isConnected == true
 
     LaunchedEffect(userEmail) { viewModel.hydrateDevConnections(userEmail) }
     LaunchedEffect(language) { onLanguageSynced(language) }
     LaunchedEffect(isDarkTheme) { onThemeSynced(isDarkTheme) }
+    LaunchedEffect(openUpdateDialogFromNotif) {
+        if (openUpdateDialogFromNotif) {
+            viewModel.openUpdateDialogIfAvailable()
+            onConsumeUpdateNotif()
+        }
+    }
 
     val strings = stringsFor(language)
     val haptic = LocalHapticFeedback.current
@@ -786,11 +808,20 @@ fun SyncMuseApp(
                                         speedProfile = speedProfile,
                                         autoSpawnEnabled = autoSpawnAgentsEnabled,
                                         isWatchEnabled = isWatchEnabled,
+                                        updateNotificationsEnabled = updateNotificationsEnabled,
+                                        isCheckingUpdates = isCheckingUpdates,
+                                        updateStatusMessage = updateStatusMessage,
+                                        configuredUpdateRepo = configuredUpdateRepo,
+                                        hasAvailableUpdate = availableUpdate != null,
                                         onLanguageChange = viewModel::setLanguage,
                                         onToggleTheme = viewModel::toggleTheme,
                                         onSpeedChange = viewModel::setSpeedProfile,
                                         onToggleAutoSpawn = viewModel::toggleAutoSpawnAgents,
                                         onToggleWatch = viewModel::toggleAutonomousWatch,
+                                        onToggleUpdateNotifications = viewModel::setUpdateNotificationsEnabled,
+                                        onCheckForUpdates = { viewModel.checkForUpdates(manual = true) },
+                                        onOpenUpdateDialog = viewModel::openUpdateDialogIfAvailable,
+                                        onSaveUpdateRepo = viewModel::saveUpdateRepoSlug,
                                         onOpenSpaces = { showProjectSheet = true },
                                         onOpenApps = { viewModel.setTab(AppTab.APPS) },
                                         onSignOut = {
@@ -896,6 +927,116 @@ fun SyncMuseApp(
             onDismiss = { showSearchSheet = false },
         )
     }
+
+    val releaseToPrompt = availableUpdate
+    if (showUpdateDialog && releaseToPrompt != null) {
+        UpdateAvailableDialog(
+            strings = strings,
+            release = releaseToPrompt,
+            onInstall = {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(releaseToPrompt.downloadUrl)).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                runCatching { context.startActivity(intent) }
+                viewModel.dismissUpdateDialog()
+            },
+            onLater = viewModel::dismissUpdateDialog,
+            onSkip = viewModel::skipAvailableUpdate,
+        )
+    }
+}
+
+@Composable
+private fun UpdateAvailableDialog(
+    strings: LocalizedStrings,
+    release: AppReleaseInfo,
+    onInstall: () -> Unit,
+    onLater: () -> Unit,
+    onSkip: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onLater,
+        icon = {
+            Icon(
+                imageVector = Icons.Rounded.SystemUpdate,
+                contentDescription = null,
+                tint = AuroraTeal,
+                modifier = Modifier.size(30.dp),
+            )
+        },
+        title = {
+            Text(
+                text = strings.updateAvailableTitle,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = strings.updateNewVersionLabel(release.tagName),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AuroraTeal,
+                )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Text(
+                        text = strings.updateCurrentVsLatest(BuildConfig.VERSION_NAME, release.tagName),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
+                }
+                Text(
+                    text = strings.updateChoicePrompt,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (release.releaseNotes.isNotBlank()) {
+                    Text(
+                        text = release.releaseNotes.take(360),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                        maxLines = 5,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onInstall,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("update_dialog_install_btn"),
+            ) {
+                Text(strings.updateInstallNowBtn)
+            }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(
+                    onClick = onSkip,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("update_dialog_skip_btn"),
+                ) {
+                    Text(strings.updateSkipVersionBtn)
+                }
+                OutlinedButton(
+                    onClick = onLater,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("update_dialog_later_btn"),
+                ) {
+                    Text(strings.updateLaterBtn)
+                }
+            }
+        },
+    )
 }
 
 @Composable

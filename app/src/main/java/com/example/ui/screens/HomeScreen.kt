@@ -405,7 +405,7 @@ fun HomeScreen(
                     )
                     HomeKpiCard(
                         icon = Icons.Rounded.Groups,
-                        value = "${agents.size + 1}" + if (workingAgentsCount > 0) " · $workingAgentsCount⚡" else "",
+                        value = "${agents.size + 1}" + if (workingAgentsCount > 0) " · $workingAgentsCount ${strings.agentStatusWorking.lowercase()}" else "",
                         label = strings.homeKpiAgents,
                         accent = AuroraViolet,
                         onClick = { onNavigateTab(AppTab.AGENTS) },

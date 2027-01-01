@@ -4,11 +4,15 @@ import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.core.AgentNotificationHelper
 import com.example.core.AgentPrefs
 import com.example.core.AgentWorkScheduler
 import com.example.core.AppLanguage
+import com.example.core.AppReleaseInfo
+import com.example.core.AppUpdateService
 import com.example.core.DevCloudService
 import com.example.core.GoogleWorkspaceService
+import com.example.core.UpdateCheckOutcome
 import com.example.data.AgentAccentKey
 import com.example.data.AgentMission
 import com.example.data.AgentMode
@@ -252,6 +256,26 @@ class SyncMuseViewModel(
     private val _isBufferBusy = MutableStateFlow(false)
     val isBufferBusy: StateFlow<Boolean> = _isBufferBusy.asStateFlow()
 
+    private val _availableUpdate = MutableStateFlow<AppReleaseInfo?>(null)
+    val availableUpdate: StateFlow<AppReleaseInfo?> = _availableUpdate.asStateFlow()
+
+    private val _showUpdateDialog = MutableStateFlow(false)
+    val showUpdateDialog: StateFlow<Boolean> = _showUpdateDialog.asStateFlow()
+
+    private val _isCheckingUpdates = MutableStateFlow(false)
+    val isCheckingUpdates: StateFlow<Boolean> = _isCheckingUpdates.asStateFlow()
+
+    private val _updateNotificationsEnabled = MutableStateFlow(
+        AppUpdateService.isUpdateNotificationsEnabled(appContext)
+    )
+    val updateNotificationsEnabled: StateFlow<Boolean> = _updateNotificationsEnabled.asStateFlow()
+
+    private val _updateStatusMessage = MutableStateFlow<String?>(null)
+    val updateStatusMessage: StateFlow<String?> = _updateStatusMessage.asStateFlow()
+
+    private val _configuredUpdateRepo = MutableStateFlow(AppUpdateService.getConfiguredRepo(appContext))
+    val configuredUpdateRepo: StateFlow<String> = _configuredUpdateRepo.asStateFlow()
+
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val events: SharedFlow<String> = _events.asSharedFlow()
 
@@ -416,6 +440,9 @@ class SyncMuseViewModel(
                     }
                 }
             }
+        }
+        if (_updateNotificationsEnabled.value) {
+            checkForUpdates(manual = false)
         }
     }
 
@@ -2311,6 +2338,93 @@ class SyncMuseViewModel(
             }
             _isWorkspaceBusy.value = false
         }
+    }
+
+    // --- APP UPDATES & NOTIFICATIONS ---
+    fun setUpdateNotificationsEnabled(enabled: Boolean) {
+        AppUpdateService.setUpdateNotificationsEnabled(appContext, enabled)
+        _updateNotificationsEnabled.value = enabled
+        if (enabled) {
+            checkForUpdates(manual = false)
+        }
+    }
+
+    fun saveUpdateRepoSlug(slug: String) {
+        AppUpdateService.setConfiguredRepo(appContext, slug)
+        _configuredUpdateRepo.value = AppUpdateService.getConfiguredRepo(appContext)
+        _updateStatusMessage.value = null
+    }
+
+    fun checkForUpdates(manual: Boolean) {
+        if (_isCheckingUpdates.value) return
+        viewModelScope.launch {
+            _isCheckingUpdates.value = true
+            if (manual) _updateStatusMessage.value = null
+            val outcome = AppUpdateService.checkForLatestRelease(
+                context = appContext,
+                ignoreSkipped = manual,
+            )
+            val strings = stringsFor(_language.value)
+            when (outcome) {
+                is UpdateCheckOutcome.Available -> {
+                    _availableUpdate.value = outcome.release
+                    _updateStatusMessage.value = strings.updateNewVersionLabel(outcome.release.tagName)
+                    if (manual || _updateNotificationsEnabled.value) {
+                        _showUpdateDialog.value = true
+                    }
+                    if (_updateNotificationsEnabled.value &&
+                        (manual || AppUpdateService.getLastNotifiedVersion(appContext) != outcome.release.versionName)
+                    ) {
+                        AppUpdateService.setLastNotifiedVersion(appContext, outcome.release.versionName)
+                        AgentNotificationHelper.showAppUpdateAvailable(
+                            context = appContext,
+                            title = strings.updateAvailableTitle,
+                            body = "${strings.updateNewVersionLabel(outcome.release.tagName)} · ${strings.updateChoicePrompt}",
+                        )
+                    }
+                }
+                UpdateCheckOutcome.UpToDate -> {
+                    _availableUpdate.value = null
+                    if (manual) {
+                        _updateStatusMessage.value = strings.settingsUpToDateMsg
+                        _events.tryEmit(strings.settingsUpToDateMsg)
+                    }
+                }
+                UpdateCheckOutcome.RepoNotConfigured -> {
+                    if (manual) {
+                        _updateStatusMessage.value = strings.settingsUpdateRepoNotSet
+                    }
+                }
+                is UpdateCheckOutcome.Error -> {
+                    if (manual) {
+                        _updateStatusMessage.value = strings.settingsUpdateErrorMsg
+                        _events.tryEmit(strings.settingsUpdateErrorMsg)
+                    }
+                }
+            }
+            _isCheckingUpdates.value = false
+        }
+    }
+
+    fun openUpdateDialogIfAvailable() {
+        if (_availableUpdate.value != null) {
+            _showUpdateDialog.value = true
+        } else {
+            checkForUpdates(manual = true)
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        _showUpdateDialog.value = false
+    }
+
+    fun skipAvailableUpdate() {
+        val version = _availableUpdate.value?.versionName
+        if (!version.isNullOrBlank()) {
+            AppUpdateService.setSkippedVersion(appContext, version)
+        }
+        _showUpdateDialog.value = false
+        _availableUpdate.value = null
     }
 
     private companion object {

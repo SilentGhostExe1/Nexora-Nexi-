@@ -66,7 +66,7 @@ class SyncMuseRepository(
 
     fun generateRoomCode(): String {
         val suffix = UUID.randomUUID().toString().replace("-", "").take(6).uppercase()
-        return "SM-$suffix"
+        return "NX-$suffix"
     }
 
     // --- USER PROFILE ---
