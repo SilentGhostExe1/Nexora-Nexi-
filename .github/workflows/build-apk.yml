@@ -39,7 +39,9 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
-      - name: Restore debug keystore and env
+      - name: Restore debug keystore, env, and google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
             tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
@@ -53,6 +55,60 @@ jobs:
             else
               touch .env
             fi
+          fi
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          elif [ ! -f app/google-services.json ]; then
+            echo "Warning: app/google-services.json is missing; generating CI fallback. Set the GOOGLE_SERVICES_JSON GitHub Secret for full Firebase/Google Sign-In support."
+            cat << 'EOF' > app/google-services.json
+          {
+            "project_info": {
+              "project_number": "409390514372",
+              "project_id": "gen-lang-client-0504218991",
+              "storage_bucket": "gen-lang-client-0504218991.firebasestorage.app"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:409390514372:android:aeed5bfecafa713821c991",
+                  "android_client_info": {
+                    "package_name": "com.aithergroup.nexoranexi"
+                  }
+                },
+                "oauth_client": [
+                  {
+                    "client_id": "409390514372-sd17br0pfic9hqsefi5nclda6f7op02l.apps.googleusercontent.com",
+                    "client_type": 1,
+                    "android_info": {
+                      "package_name": "com.aithergroup.nexoranexi",
+                      "certificate_hash": "f1544c7b744d1621912e42d72fd985a3eaf531e4"
+                    }
+                  },
+                  {
+                    "client_id": "409390514372-l9n351fkmd5o19qne1d2starg5hbt0cc.apps.googleusercontent.com",
+                    "client_type": 3
+                  }
+                ],
+                "api_key": [
+                  {
+                    "current_key": "SET_GOOGLE_SERVICES_JSON_SECRET"
+                  }
+                ],
+                "services": {
+                  "appinvite_service": {
+                    "other_platform_oauth_client": [
+                      {
+                        "client_id": "409390514372-l9n351fkmd5o19qne1d2starg5hbt0cc.apps.googleusercontent.com",
+                        "client_type": 3
+                      }
+                    ]
+                  }
+                }
+              }
+            ],
+            "configuration_version": "1"
+          }
+          EOF
           fi
           if [ -f gradlew ]; then
             chmod +x gradlew
