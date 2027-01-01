@@ -128,6 +128,7 @@ enum class AppTab {
     CODE,
     VISIO,
     APPS,
+    SETTINGS,
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

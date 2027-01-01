@@ -56,21 +56,40 @@ jobs:
             keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-          if [ -n "$RELEASE_KEYSTORE_BASE64" ] && [ -n "$RELEASE_STORE_PASSWORD" ]; then
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ]; then
             printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > my-upload-key.jks
-            SIGN_PASS="$RELEASE_STORE_PASSWORD"
+            SIGN_PASS=""
+            for candidate in "$RELEASE_STORE_PASSWORD" "android"; do
+              if [ -n "$candidate" ] && keytool -list -keystore my-upload-key.jks -storepass "$candidate" >/dev/null 2>&1; then
+                SIGN_PASS="$candidate"
+                break
+              fi
+            done
+            if [ -n "$SIGN_PASS" ]; then
+              EXISTING_ALIAS=$(keytool -list -keystore my-upload-key.jks -storepass "$SIGN_PASS" | awk -F',' '/PrivateKeyEntry/{print $1; exit}' | xargs)
+              KEY_PASS="${RELEASE_KEY_PASSWORD:-$SIGN_PASS}"
+              if [ -n "$EXISTING_ALIAS" ] && [ "$EXISTING_ALIAS" != "upload" ]; then
+                keytool -changealias -keystore my-upload-key.jks -alias "$EXISTING_ALIAS" -destalias upload -storepass "$SIGN_PASS" -keypass "$KEY_PASS" || \
+                keytool -changealias -keystore my-upload-key.jks -alias "$EXISTING_ALIAS" -destalias upload -storepass "$SIGN_PASS" -keypass "$SIGN_PASS"
+              fi
+              echo "KEYSTORE_PATH=${PWD}/my-upload-key.jks" >> "$GITHUB_ENV"
+              echo "STORE_PASSWORD=$SIGN_PASS" >> "$GITHUB_ENV"
+              echo "KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
+              echo "KEYSTORE_MODE=Single upload keystore (GitHub Secret)" >> "$GITHUB_ENV"
+            else
+              echo "Warning: RELEASE_KEYSTORE_BASE64 could not be unlocked; reusing debug.keystore as single signing key."
+              rm -f my-upload-key.jks
+            fi
+          fi
+
+          if [ ! -f my-upload-key.jks ]; then
+            cp debug.keystore my-upload-key.jks
+            SIGN_PASS="android"
+            keytool -changealias -keystore my-upload-key.jks -alias androiddebugkey -destalias upload -storepass android -keypass android
             echo "KEYSTORE_PATH=${PWD}/my-upload-key.jks" >> "$GITHUB_ENV"
-            echo "STORE_PASSWORD=$SIGN_PASS" >> "$GITHUB_ENV"
-            echo "KEY_PASSWORD=${RELEASE_KEY_PASSWORD:-$SIGN_PASS}" >> "$GITHUB_ENV"
-            echo "KEYSTORE_MODE=Permanent upload keystore (GitHub Secret)" >> "$GITHUB_ENV"
-          else
-            SIGN_PASS=$(openssl rand -hex 16)
-            rm -f my-upload-key.jks
-            keytool -genkeypair -v -keystore my-upload-key.jks -storepass "$SIGN_PASS" -alias upload -keypass "$SIGN_PASS" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Nexora Nexi,O=AitherGroup,C=US"
-            echo "KEYSTORE_PATH=${PWD}/my-upload-key.jks" >> "$GITHUB_ENV"
-            echo "STORE_PASSWORD=$SIGN_PASS" >> "$GITHUB_ENV"
-            echo "KEY_PASSWORD=$SIGN_PASS" >> "$GITHUB_ENV"
-            echo "KEYSTORE_MODE=Temporary CI keystore (set RELEASE_KEYSTORE_BASE64 before publishing updates to APKPure/Play Store)" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=android" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=android" >> "$GITHUB_ENV"
+            echo "KEYSTORE_MODE=Single unified key (same SHA-1/SHA-256 as Firebase)" >> "$GITHUB_ENV"
           fi
 
           SHA1=$(keytool -list -v -keystore my-upload-key.jks -alias upload -storepass "$SIGN_PASS" | grep -E 'SHA1:|SHA-1:' | head -n1 | sed 's/.*SHA-\?1:[[:space:]]*//' || true)

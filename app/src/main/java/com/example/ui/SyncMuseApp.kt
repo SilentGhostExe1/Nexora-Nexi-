@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.RocketLaunch
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -60,6 +61,7 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -146,6 +148,7 @@ import com.example.ui.screens.DuetScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.MediaStudioScreen
 import com.example.ui.screens.ProjectSwitcherSheet
+import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.TasksScreen
 import com.example.ui.screens.VisioScreen
 import com.example.ui.theme.AuroraAmber
@@ -353,16 +356,22 @@ fun SyncMuseApp(
                             AppTab.CODE -> strings.navCode
                             AppTab.VISIO -> strings.navVisio
                             AppTab.APPS -> strings.navApps
+                            AppTab.SETTINGS -> strings.settingsTitle
                         },
                         spaceName = activeProject?.name ?: strings.defaultWorkspaceName,
                         showMenuButton = showMenuButton,
                         showNewChatButton = activeTab == AppTab.DUET && messagesCount > 0,
+                        isSettingsActive = activeTab == AppTab.SETTINGS,
                         strings = strings,
                         onOpenMenu = { scope.launch { drawerState.open() } },
                         onOpenSpaces = { showProjectSheet = true },
                         onOpenSearch = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             showSearchSheet = true
+                        },
+                        onOpenSettings = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            viewModel.setTab(AppTab.SETTINGS)
                         },
                         onNewChat = { viewModel.clearChatHistory() },
                     )
@@ -766,6 +775,31 @@ fun SyncMuseApp(
                                             scope.launch { snackbarHostState.showSnackbar(msg) }
                                         },
                                     )
+
+                                    AppTab.SETTINGS -> SettingsScreen(
+                                        strings = strings,
+                                        userName = userName,
+                                        userEmail = userEmail,
+                                        activeSpaceName = activeProject.name,
+                                        language = language,
+                                        isDarkTheme = isDarkTheme,
+                                        speedProfile = speedProfile,
+                                        autoSpawnEnabled = autoSpawnAgentsEnabled,
+                                        isWatchEnabled = isWatchEnabled,
+                                        onLanguageChange = viewModel::setLanguage,
+                                        onToggleTheme = viewModel::toggleTheme,
+                                        onSpeedChange = viewModel::setSpeedProfile,
+                                        onToggleAutoSpawn = viewModel::toggleAutoSpawnAgents,
+                                        onToggleWatch = viewModel::toggleAutonomousWatch,
+                                        onOpenSpaces = { showProjectSheet = true },
+                                        onOpenApps = { viewModel.setTab(AppTab.APPS) },
+                                        onSignOut = {
+                                            performSignOut(
+                                                credentialManager = CredentialManager.create(context),
+                                                scope = scope,
+                                            )
+                                        },
+                                    )
                                 }
                             }
                         }
@@ -870,10 +904,12 @@ private fun SyncMuseMinimalTopBar(
     spaceName: String,
     showMenuButton: Boolean,
     showNewChatButton: Boolean,
+    isSettingsActive: Boolean,
     strings: LocalizedStrings,
     onOpenMenu: () -> Unit,
     onOpenSpaces: () -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit,
     onNewChat: () -> Unit,
 ) {
     Row(
@@ -977,6 +1013,17 @@ private fun SyncMuseMinimalTopBar(
                         imageVector = Icons.Rounded.EditNote,
                         contentDescription = strings.drawerNewChat,
                         tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            } else {
+                IconButton(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.testTag("topbar_settings_button"),
+                ) {
+                    Icon(
+                        imageVector = if (isSettingsActive) Icons.Rounded.Settings else Icons.Outlined.Settings,
+                        contentDescription = strings.navSettings,
+                        tint = if (isSettingsActive) AuroraTeal else MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }
@@ -1253,6 +1300,15 @@ private fun SyncMuseDrawerContent(
                 badgeCount = null,
                 onClick = { onSelectTab(AppTab.APPS) },
                 modifier = Modifier.testTag("nav_tab_apps"),
+            )
+            DrawerNavRow(
+                icon = if (activeTab == AppTab.SETTINGS) Icons.Rounded.Settings else Icons.Outlined.Settings,
+                label = strings.navSettings,
+                selected = activeTab == AppTab.SETTINGS,
+                accent = AuroraTeal,
+                badgeCount = null,
+                onClick = { onSelectTab(AppTab.SETTINGS) },
+                modifier = Modifier.testTag("nav_tab_settings"),
             )
 
             Spacer(Modifier.height(18.dp))

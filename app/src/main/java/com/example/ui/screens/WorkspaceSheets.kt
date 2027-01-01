@@ -428,6 +428,20 @@ fun AccountSettingsSheet(
                 Spacer(Modifier.width(8.dp))
                 Text(strings.signOut, style = MaterialTheme.typography.labelLarge)
             }
+
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = "${stringResource(R.string.app_name)} · v${com.example.BuildConfig.VERSION_NAME} (${com.example.BuildConfig.VERSION_CODE})",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = strings.settingsCopyrightNotice,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+            )
         }
     }
 }

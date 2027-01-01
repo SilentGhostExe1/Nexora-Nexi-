@@ -426,6 +426,18 @@ interface LocalizedStrings {
     val missionAdvanceCycleBtn: String
     val missionOvernightHint: String
     val missionOvernightStartedMsg: (Int) -> String
+    // Settings & About
+    val navSettings: String
+    val settingsTitle: String
+    val settingsGeneralSection: String
+    val settingsAgentsSection: String
+    val settingsAboutSection: String
+    val settingsAppNameLabel: String
+    val settingsVersionLabel: String
+    val settingsPackageLabel: String
+    val settingsCopyrightNotice: String
+    val settingsWorkspaceRow: String
+    val settingsIntegrationsRow: String
 }
 
 fun stringsFor(lang: AppLanguage): LocalizedStrings = when (lang) {
@@ -853,6 +865,17 @@ private object FrenchStrings : LocalizedStrings {
     override val missionAdvanceCycleBtn = "Cycle suivant"
     override val missionOvernightHint = "L'agent enchaîne des cycles de recherche et de rédaction en arrière-plan même téléphone verrouillé ou fermé."
     override val missionOvernightStartedMsg: (Int) -> String = { h -> "Mission autonome lancée (${h}h en arrière-plan)" }
+    override val navSettings = "Paramètres"
+    override val settingsTitle = "Paramètres"
+    override val settingsGeneralSection = "APPARENCE & LANGUE"
+    override val settingsAgentsSection = "AGENTS & AUTONOMIE"
+    override val settingsAboutSection = "À PROPOS DE L'APPLICATION"
+    override val settingsAppNameLabel = "Nom de l'application"
+    override val settingsVersionLabel = "Version"
+    override val settingsPackageLabel = "Identifiant du package"
+    override val settingsCopyrightNotice = "© 2026–2027 Aither Group · Nexora Nexi. Tous droits réservés."
+    override val settingsWorkspaceRow = "Espace actif"
+    override val settingsIntegrationsRow = "Connecteurs & Buffer"
 }
 
 private object SpanishStrings : LocalizedStrings {
@@ -1274,6 +1297,17 @@ private object SpanishStrings : LocalizedStrings {
     override val missionAdvanceCycleBtn = "Siguiente ciclo"
     override val missionOvernightHint = "El agente encadena ciclos de investigación y síntesis en segundo plano incluso con el teléfono bloqueado."
     override val missionOvernightStartedMsg: (Int) -> String = { h -> "Misión autónoma iniciada (${h}h en segundo plano)" }
+    override val navSettings = "Ajustes"
+    override val settingsTitle = "Ajustes"
+    override val settingsGeneralSection = "APARIENCIA E IDIOMA"
+    override val settingsAgentsSection = "AGENTES Y AUTONOMÍA"
+    override val settingsAboutSection = "ACERCA DE LA APLICACIÓN"
+    override val settingsAppNameLabel = "Nombre de la app"
+    override val settingsVersionLabel = "Versión"
+    override val settingsPackageLabel = "Nombre del paquete"
+    override val settingsCopyrightNotice = "© 2026–2027 Aither Group · Nexora Nexi. Todos los derechos reservados."
+    override val settingsWorkspaceRow = "Espacio activo"
+    override val settingsIntegrationsRow = "Conectores y Buffer"
 }
 
 private object EnglishStrings : LocalizedStrings {
@@ -1695,4 +1729,15 @@ private object EnglishStrings : LocalizedStrings {
     override val missionAdvanceCycleBtn = "Next cycle now"
     override val missionOvernightHint = "The agent chains deep autonomous work cycles in the background even when your phone is locked or closed."
     override val missionOvernightStartedMsg: (Int) -> String = { h -> "Autonomous mission started (${h}h background)" }
+    override val navSettings = "Settings"
+    override val settingsTitle = "Settings"
+    override val settingsGeneralSection = "APPEARANCE & LANGUAGE"
+    override val settingsAgentsSection = "AGENTS & AUTONOMY"
+    override val settingsAboutSection = "ABOUT THIS APP"
+    override val settingsAppNameLabel = "Application name"
+    override val settingsVersionLabel = "Version"
+    override val settingsPackageLabel = "Package name"
+    override val settingsCopyrightNotice = "© 2026–2027 Aither Group · Nexora Nexi. All rights reserved."
+    override val settingsWorkspaceRow = "Active space"
+    override val settingsIntegrationsRow = "Integrations & Buffer"
 }
