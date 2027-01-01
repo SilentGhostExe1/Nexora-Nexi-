@@ -119,41 +119,22 @@ jobs:
             printf 'GROQ_API_KEY=%s\n' "$GROQ_API_KEY" >> .env
           fi
 
-          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+          if [ -n "$GOOGLE_SERVICES_JSON" ] && printf '%s' "$GOOGLE_SERVICES_JSON" | grep -q "com.aithergroup.nexoranexi.app"; then
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          elif [ -n "$GOOGLE_SERVICES_JSON" ] && [ -f app/google-services.json ]; then
+            echo "Warning: Ignoring outdated GOOGLE_SERVICES_JSON secret (missing com.aithergroup.nexoranexi.app); keeping repo app/google-services.json."
           elif [ ! -f app/google-services.json ]; then
             echo "Warning: app/google-services.json is missing; generating CI fallback."
-            cat << 'EOF' > app/google-services.json
-          {
-            "project_info": {
-              "project_number": "469901765109",
-              "project_id": "nexora-nexi",
-              "storage_bucket": "nexora-nexi.firebasestorage.app"
-            },
-            "client": [
-              {
-                "client_info": {
-                  "mobilesdk_app_id": "1:469901765109:android:pending",
-                  "android_client_info": {
-                    "package_name": "com.aithergroup.nexoranexi.app"
-                  }
-                },
-                "oauth_client": [],
-                "api_key": [
-                  {
-                    "current_key": "SET_GOOGLE_SERVICES_JSON_SECRET"
-                  }
-                ],
-                "services": {
-                  "appinvite_service": {
-                    "other_platform_oauth_client": []
-                  }
-                }
-              }
-            ],
-            "configuration_version": "1"
-          }
-          EOF
+            printf '%s\n' '{' \
+              '  "project_info": { "project_number": "469901765109", "project_id": "nexora-nexi", "storage_bucket": "nexora-nexi.firebasestorage.app" },' \
+              '  "client": [{' \
+              '    "client_info": { "mobilesdk_app_id": "1:469901765109:android:pending", "android_client_info": { "package_name": "com.aithergroup.nexoranexi.app" } },' \
+              '    "oauth_client": [],' \
+              '    "api_key": [{ "current_key": "SET_GOOGLE_SERVICES_JSON_SECRET" }],' \
+              '    "services": { "appinvite_service": { "other_platform_oauth_client": [] } }' \
+              '  }],' \
+              '  "configuration_version": "1"' \
+              '}' > app/google-services.json
           fi
 
           if [ -n "${RELEASE_SHA1_HEX:-}" ] && grep -qi "$RELEASE_SHA1_HEX" app/google-services.json; then
