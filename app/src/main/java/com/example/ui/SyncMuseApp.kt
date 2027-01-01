@@ -125,6 +125,7 @@ import com.example.R
 import com.example.core.AppLanguage
 import com.example.core.AppReleaseInfo
 import com.example.core.LocalizedStrings
+import com.example.core.ShareUtils
 import com.example.core.performSignOut
 import com.example.core.stringsFor
 import com.example.data.AgentMission
@@ -201,9 +202,6 @@ fun SyncMuseApp(
     val liveChatExecution by viewModel.liveChatExecution.collectAsStateWithLifecycle()
     val pendingTaskApproval by viewModel.pendingTaskApproval.collectAsStateWithLifecycle()
     val pendingActionDraft by viewModel.pendingActionDraft.collectAsStateWithLifecycle()
-    val googleAccessToken by viewModel.googleAccessToken.collectAsStateWithLifecycle()
-    val recentEmails by viewModel.recentEmails.collectAsStateWithLifecycle()
-    val upcomingEvents by viewModel.upcomingEvents.collectAsStateWithLifecycle()
     val isWorkspaceBusy by viewModel.isWorkspaceBusy.collectAsStateWithLifecycle()
     val agentsState by viewModel.agentsState.collectAsStateWithLifecycle()
     val missionsState by viewModel.missionsState.collectAsStateWithLifecycle()
@@ -230,8 +228,11 @@ fun SyncMuseApp(
     val updateNotificationsEnabled by viewModel.updateNotificationsEnabled.collectAsStateWithLifecycle()
     val updateStatusMessage by viewModel.updateStatusMessage.collectAsStateWithLifecycle()
     val configuredUpdateRepo by viewModel.configuredUpdateRepo.collectAsStateWithLifecycle()
-    val isGoogleConnected = !googleAccessToken.isNullOrBlank()
     val isGitHubConnected = devConnections[DevPlatform.GITHUB]?.isConnected == true
+    val isGoogleConnected = isGitHubConnected ||
+        webhookConfig.isConnected ||
+        bufferConfig.isConnected ||
+        devConnections.values.any { it.isConnected }
 
     LaunchedEffect(userEmail) { viewModel.hydrateDevConnections(userEmail) }
     LaunchedEffect(language) { onLanguageSynced(language) }
@@ -637,10 +638,16 @@ fun SyncMuseApp(
                                         },
                                         onExecuteActionApi = { target, recipient, subject, body, offsetHours ->
                                             when (target) {
-                                                ExternalActionTarget.GMAIL_API ->
-                                                    viewModel.sendApprovedGmail(recipient, subject, body)
-                                                ExternalActionTarget.CALENDAR_API ->
-                                                    viewModel.createApprovedCalendarEvent(subject, body, offsetHours, 60)
+                                                ExternalActionTarget.GMAIL_API -> {
+                                                    ShareUtils.openEmailDraft(context, recipient, subject, body)
+                                                    viewModel.dismissPendingActionDraft()
+                                                    scope.launch { snackbarHostState.showSnackbar(strings.appsEmailSent) }
+                                                }
+                                                ExternalActionTarget.CALENDAR_API -> {
+                                                    ShareUtils.openCalendarEventDraft(context, subject, body, offsetHours, 60)
+                                                    viewModel.dismissPendingActionDraft()
+                                                    scope.launch { snackbarHostState.showSnackbar(strings.appsEventCreated) }
+                                                }
                                                 ExternalActionTarget.GITHUB ->
                                                     viewModel.createApprovedGitHubIssue(recipient, subject, body)
                                                 ExternalActionTarget.WEBHOOK ->
@@ -761,20 +768,12 @@ fun SyncMuseApp(
 
                                     AppTab.APPS -> AppsScreen(
                                         strings = strings,
-                                        isGoogleConnected = isGoogleConnected,
-                                        isWorkspaceBusy = isWorkspaceBusy,
-                                        recentEmails = recentEmails,
-                                        upcomingEvents = upcomingEvents,
                                         devConnections = devConnections,
                                         busyDevPlatform = busyDevPlatform,
                                         webhookConfig = webhookConfig,
                                         isWebhookBusy = isWebhookBusy,
                                         bufferConfig = bufferConfig,
                                         isBufferBusy = isBufferBusy,
-                                        onGoogleAuthorized = viewModel::setGoogleAccessToken,
-                                        onRefreshEmails = viewModel::loadRecentEmails,
-                                        onRefreshEvents = viewModel::loadUpcomingEvents,
-                                        onSummarizeEmails = viewModel::summarizeEmailsInChat,
                                         onConnectDevPlatform = { platform, token, secondary ->
                                             viewModel.connectDevPlatform(platform, token, secondary, userEmail)
                                         },
@@ -790,6 +789,7 @@ fun SyncMuseApp(
                                         onRefreshBuffer = viewModel::refreshBufferChannels,
                                         onDisconnectBuffer = viewModel::disconnectBuffer,
                                         onOpenMediaStudio = { viewModel.setTab(AppTab.MEDIA) },
+                                        onAskBotAboutApps = viewModel::summarizeAllConnectedAppsInChat,
                                         onDraftActionForTarget = { prompt, target ->
                                             viewModel.draftExternalAction(prompt, target, switchToChat = true)
                                         },

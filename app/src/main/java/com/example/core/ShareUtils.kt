@@ -7,6 +7,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.provider.CalendarContract
 import android.util.Log
 import androidx.core.content.FileProvider
 import java.io.File
@@ -208,6 +209,37 @@ object ShareUtils {
         } catch (e: Exception) {
             Log.w("ShareUtils", "No email app for SENDTO; falling back to share", e)
             shareText(context, subject.ifBlank { "Nexora Nexi" }, body)
+            true
+        }
+    }
+
+    fun openCalendarEventDraft(
+        context: Context,
+        title: String,
+        description: String,
+        startOffsetHours: Int = 1,
+        durationMinutes: Int = 60,
+    ): Boolean {
+        val safeOffsetHours = startOffsetHours.coerceAtLeast(0)
+        val safeDurationMinutes = durationMinutes.coerceAtLeast(15)
+        val startMillis = System.currentTimeMillis() + safeOffsetHours * 3_600_000L
+        val endMillis = startMillis + safeDurationMinutes * 60_000L
+        val intent = Intent(Intent.ACTION_INSERT).apply {
+            data = CalendarContract.Events.CONTENT_URI
+            putExtra(CalendarContract.Events.TITLE, title.ifBlank { "Nexora Nexi" })
+            if (description.isNotBlank()) {
+                putExtra(CalendarContract.Events.DESCRIPTION, description)
+            }
+            putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, startMillis)
+            putExtra(CalendarContract.EXTRA_EVENT_END_TIME, endMillis)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return try {
+            context.startActivity(intent)
+            true
+        } catch (e: Exception) {
+            Log.w("ShareUtils", "No calendar app for ACTION_INSERT; falling back to share", e)
+            shareText(context, title.ifBlank { "Nexora Nexi" }, description)
             true
         }
     }

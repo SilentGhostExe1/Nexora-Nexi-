@@ -50,6 +50,7 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GH_OAUTH_CLIENT_ID: ${{ secrets.GH_OAUTH_CLIENT_ID }}
         run: |
           if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
             tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
@@ -117,6 +118,11 @@ jobs:
             grep -v '^GROQ_API_KEY=' .env > .env.tmp || true
             mv .env.tmp .env
             printf 'GROQ_API_KEY=%s\n' "$GROQ_API_KEY" >> .env
+          fi
+          if [ -n "$GH_OAUTH_CLIENT_ID" ]; then
+            grep -v '^GH_OAUTH_CLIENT_ID=' .env > .env.tmp || true
+            mv .env.tmp .env
+            printf 'GH_OAUTH_CLIENT_ID=%s\n' "$GH_OAUTH_CLIENT_ID" >> .env
           fi
 
           if [ -n "$GOOGLE_SERVICES_JSON" ] && printf '%s' "$GOOGLE_SERVICES_JSON" | grep -q "com.aithergroup.nexoranexi.app"; then

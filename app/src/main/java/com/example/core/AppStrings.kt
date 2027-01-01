@@ -200,6 +200,8 @@ interface LocalizedStrings {
     val appsInstantSection: String
     val appsConnected: String
     val appsNotConnected: String
+    val appsNativeReady: String
+    val appsNativeGoogleNote: String
     val appsConnectGoogle: String
     val appsReadInbox: String
     val appsViewEvents: String
@@ -343,6 +345,20 @@ interface LocalizedStrings {
     val appsDevConnectHint: String
     val appsDevSyncedMsg: (String) -> String
     val appsDevDisconnectedMsg: (String) -> String
+    val appsOpenAndConnect: (String) -> String
+    val appsWaitingReturn: String
+    val appsTokenDetectedTitle: String
+    val appsTokenDetectedBody: String
+    val appsConnectNowBtn: String
+    val appsManualPasteToggle: String
+    val appsOneTapStepHint: (String) -> String
+    val appsHubTitle: String
+    val appsHubSubtitle: (Int) -> String
+    val appsHubAskBotBtn: String
+    val appsHubAskBotPrompt: String
+    val appsGithubDeviceHint: String
+    val appsGithubDeviceCodeCopied: (String) -> String
+    val appsGithubDeviceWaiting: String
     // Private & Group Agent Chat
     val chatGroupChannel: String
     val chatGroupSubtitle: String
@@ -662,10 +678,12 @@ private object FrenchStrings : LocalizedStrings {
     override val mascotSpacesOrb = "Espaces"
     override val navApps = "Apps"
     override val appsTitle = "Apps & Actions"
-    override val appsGoogleSection = "CONNEXION DIRECTE GOOGLE"
+    override val appsGoogleSection = "GMAIL & AGENDA NATIFS"
     override val appsInstantSection = "PARTAGE RAPIDE VALIDÉ"
     override val appsConnected = "Connecté"
     override val appsNotConnected = "Non connecté"
+    override val appsNativeReady = "Prêt · Mode natif"
+    override val appsNativeGoogleNote = "L'IA prépare votre brouillon puis ouvre Gmail ou Google Agenda sans autorisation sensible ni écran de blocage."
     override val appsConnectGoogle = "Connecter Gmail & Agenda"
     override val appsReadInbox = "Lire les 5 derniers mails"
     override val appsViewEvents = "Voir mon agenda"
@@ -676,8 +694,8 @@ private object FrenchStrings : LocalizedStrings {
     override val appsActionBtnLabel = "Publier / Envoyer"
     override val appsSendNow = "Envoyer maintenant"
     override val appsApproveOpen = "Approuver & Ouvrir"
-    override val appsEmailSent = "E-mail envoyé via Gmail"
-    override val appsEventCreated = "Événement ajouté à Google Agenda"
+    override val appsEmailSent = "Brouillon ouvert dans votre messagerie"
+    override val appsEventCreated = "Événement ouvert dans votre agenda"
     override val appsCopiedPasteNote: (String) -> String = { app -> "Texte copié — collez-le dans $app" }
     override val appsPromptTitle: (String) -> String = { app -> "Préparer pour $app" }
     override val appsPromptHint = "Ex. Annonce la sortie de notre nouvelle version avec un ton dynamique…"
@@ -804,9 +822,23 @@ private object FrenchStrings : LocalizedStrings {
     override val appsIssueCreated = "Issue GitHub créée !"
     override val appsGithubIssueBtn = "Créer Issue GitHub"
     override val appsRepoSlugLabel = "Dépôt GitHub (owner/repo)"
-    override val appsDevConnectHint = "Collez votre jeton personnel ci-dessous pour activer la synchronisation réelle."
+    override val appsDevConnectHint = "Connectez votre compte directement sur le site officiel, puis revenez ici — l'app détecte automatiquement votre accès."
     override val appsDevSyncedMsg: (String) -> String = { app -> "$app synchronisé avec succès" }
     override val appsDevDisconnectedMsg: (String) -> String = { app -> "$app déconnecté" }
+    override val appsOpenAndConnect: (String) -> String = { app -> "Ouvrir $app & connecter" }
+    override val appsWaitingReturn = "En attente de votre retour depuis le navigateur… Copiez votre clé puis revenez ici."
+    override val appsTokenDetectedTitle = "Accès détecté automatiquement"
+    override val appsTokenDetectedBody = "Votre clé a été reconnue. Appuyez ci-dessous pour connecter et synchroniser avec le bot."
+    override val appsConnectNowBtn = "Connecter maintenant"
+    override val appsManualPasteToggle = "Ou coller une clé manuellement"
+    override val appsOneTapStepHint: (String) -> String = { app -> "1. Appuyez ci-dessous  ·  2. Connectez-vous sur $app  ·  3. Revenez ici" }
+    override val appsHubTitle = "Ce que le bot connaît"
+    override val appsHubSubtitle: (Int) -> String = { n -> "$n service(s) actif(s) · synchronisés avec Nexora Nexi" }
+    override val appsHubAskBotBtn = "Demander au bot"
+    override val appsHubAskBotPrompt = "Liste toutes les applications et plateformes auxquelles tu es connecté actuellement, ce que tu vois dans chacune, et propose les prochaines actions utiles."
+    override val appsGithubDeviceHint = "Connexion directe GitHub : saisissez ce code sur la page ouverte pour autoriser l'app sans copier de jeton."
+    override val appsGithubDeviceCodeCopied: (String) -> String = { code -> "Code $code copié — collez-le sur GitHub" }
+    override val appsGithubDeviceWaiting = "En attente de votre validation sur GitHub…"
     override val chatGroupChannel = "Groupe"
     override val chatGroupSubtitle = "Parlez à toute votre équipe d'agents en direct."
     override val chatGroupMembersCount: (Int) -> String = { n -> "$n agents" }
@@ -1116,10 +1148,12 @@ private object SpanishStrings : LocalizedStrings {
     override val mascotSpacesOrb = "Espacios"
     override val navApps = "Apps"
     override val appsTitle = "Apps y Acciones"
-    override val appsGoogleSection = "CONEXIÓN DIRECTA GOOGLE"
+    override val appsGoogleSection = "GMAIL Y AGENDA NATIVOS"
     override val appsInstantSection = "COMPARTIR RÁPIDO VALIDADO"
     override val appsConnected = "Conectado"
     override val appsNotConnected = "Sin conectar"
+    override val appsNativeReady = "Listo · Modo nativo"
+    override val appsNativeGoogleNote = "La IA prepara tu borrador y abre Gmail o Google Calendar sin permisos sensibles ni pantallas de bloqueo."
     override val appsConnectGoogle = "Conectar Gmail y Agenda"
     override val appsReadInbox = "Leer últimos 5 correos"
     override val appsViewEvents = "Ver mi agenda"
@@ -1130,8 +1164,8 @@ private object SpanishStrings : LocalizedStrings {
     override val appsActionBtnLabel = "Publicar / Enviar"
     override val appsSendNow = "Enviar ahora"
     override val appsApproveOpen = "Aprobar y Abrir"
-    override val appsEmailSent = "Correo enviado con Gmail"
-    override val appsEventCreated = "Evento añadido a Google Calendar"
+    override val appsEmailSent = "Borrador abierto en tu correo"
+    override val appsEventCreated = "Evento abierto en tu agenda"
     override val appsCopiedPasteNote: (String) -> String = { app -> "Texto copiado — pégalo en $app" }
     override val appsPromptTitle: (String) -> String = { app -> "Preparar para $app" }
     override val appsPromptHint = "Ej. Anuncia el lanzamiento de nuestra app con un tono cercano…"
@@ -1258,9 +1292,23 @@ private object SpanishStrings : LocalizedStrings {
     override val appsIssueCreated = "¡Issue de GitHub creado!"
     override val appsGithubIssueBtn = "Crear Issue GitHub"
     override val appsRepoSlugLabel = "Repositorio GitHub (owner/repo)"
-    override val appsDevConnectHint = "Pega tu token personal para activar la sincronización real."
+    override val appsDevConnectHint = "Conecta tu cuenta directamente en el sitio oficial y vuelve aquí: la app detecta automáticamente tu acceso."
     override val appsDevSyncedMsg: (String) -> String = { app -> "$app sincronizado correctamente" }
     override val appsDevDisconnectedMsg: (String) -> String = { app -> "$app desconectado" }
+    override val appsOpenAndConnect: (String) -> String = { app -> "Abrir $app y conectar" }
+    override val appsWaitingReturn = "Esperando tu regreso del navegador… Copia tu clave y vuelve aquí."
+    override val appsTokenDetectedTitle = "Acceso detectado automáticamente"
+    override val appsTokenDetectedBody = "Tu clave fue reconocida. Pulsa abajo para conectar y sincronizar con el bot."
+    override val appsConnectNowBtn = "Conectar ahora"
+    override val appsManualPasteToggle = "O pegar una clave manualmente"
+    override val appsOneTapStepHint: (String) -> String = { app -> "1. Pulsa abajo  ·  2. Inicia sesión en $app  ·  3. Vuelve aquí" }
+    override val appsHubTitle = "Lo que el bot conoce"
+    override val appsHubSubtitle: (Int) -> String = { n -> "$n servicio(s) activo(s) · sincronizados con Nexora Nexi" }
+    override val appsHubAskBotBtn = "Preguntar al bot"
+    override val appsHubAskBotPrompt = "Enumera todas las aplicaciones y plataformas a las que estás conectado ahora, lo que ves en cada una y sugiere los próximos pasos útiles."
+    override val appsGithubDeviceHint = "Conexión directa con GitHub: introduce este código en la página abierta para autorizar la app sin copiar tokens."
+    override val appsGithubDeviceCodeCopied: (String) -> String = { code -> "Código $code copiado — pégalo en GitHub" }
+    override val appsGithubDeviceWaiting = "Esperando tu confirmación en GitHub…"
     override val chatGroupChannel = "Grupo"
     override val chatGroupSubtitle = "Habla con todo tu equipo de agentes en vivo."
     override val chatGroupMembersCount: (Int) -> String = { n -> "$n agentes" }
@@ -1570,10 +1618,12 @@ private object EnglishStrings : LocalizedStrings {
     override val mascotSpacesOrb = "Spaces"
     override val navApps = "Apps"
     override val appsTitle = "Apps & Actions"
-    override val appsGoogleSection = "DIRECT GOOGLE CONNECTION"
+    override val appsGoogleSection = "NATIVE GMAIL & CALENDAR"
     override val appsInstantSection = "QUICK APPROVED SHARE"
     override val appsConnected = "Connected"
     override val appsNotConnected = "Not connected"
+    override val appsNativeReady = "Ready · Native mode"
+    override val appsNativeGoogleNote = "AI drafts your message and opens Gmail or Google Calendar directly with no restricted permissions or warning screens."
     override val appsConnectGoogle = "Connect Gmail & Calendar"
     override val appsReadInbox = "Read latest 5 emails"
     override val appsViewEvents = "View upcoming events"
@@ -1584,8 +1634,8 @@ private object EnglishStrings : LocalizedStrings {
     override val appsActionBtnLabel = "Post / Send"
     override val appsSendNow = "Send now"
     override val appsApproveOpen = "Approve & Open"
-    override val appsEmailSent = "Email sent via Gmail"
-    override val appsEventCreated = "Event added to Google Calendar"
+    override val appsEmailSent = "Draft opened in your email app"
+    override val appsEventCreated = "Event opened in your calendar app"
     override val appsCopiedPasteNote: (String) -> String = { app -> "Copied — paste it into $app" }
     override val appsPromptTitle: (String) -> String = { app -> "Draft for $app" }
     override val appsPromptHint = "e.g. Announce our new app release in an upbeat tone…"
@@ -1712,9 +1762,23 @@ private object EnglishStrings : LocalizedStrings {
     override val appsIssueCreated = "GitHub Issue created!"
     override val appsGithubIssueBtn = "Create GitHub Issue"
     override val appsRepoSlugLabel = "GitHub repo (owner/repo)"
-    override val appsDevConnectHint = "Paste your personal access token below to enable live sync."
+    override val appsDevConnectHint = "Sign in on the official site and return here — the app automatically detects your access."
     override val appsDevSyncedMsg: (String) -> String = { app -> "$app synced successfully" }
     override val appsDevDisconnectedMsg: (String) -> String = { app -> "$app disconnected" }
+    override val appsOpenAndConnect: (String) -> String = { app -> "Open $app & connect" }
+    override val appsWaitingReturn = "Waiting for you to return from the browser… Copy your key and come right back."
+    override val appsTokenDetectedTitle = "Access detected automatically"
+    override val appsTokenDetectedBody = "Your key is ready. Tap below to connect and sync it with your bot."
+    override val appsConnectNowBtn = "Connect now"
+    override val appsManualPasteToggle = "Or paste a key manually"
+    override val appsOneTapStepHint: (String) -> String = { app -> "1. Tap below  ·  2. Sign in on $app  ·  3. Return here" }
+    override val appsHubTitle = "What your bot knows"
+    override val appsHubSubtitle: (Int) -> String = { n -> "$n active service(s) · synced with Nexora Nexi" }
+    override val appsHubAskBotBtn = "Ask the bot"
+    override val appsHubAskBotPrompt = "List every app and platform you are currently connected to, summarize what you see in each, and suggest useful next actions."
+    override val appsGithubDeviceHint = "Direct GitHub sign-in: enter this code on the opened page to authorize without copying tokens."
+    override val appsGithubDeviceCodeCopied: (String) -> String = { code -> "Code $code copied — paste it on GitHub" }
+    override val appsGithubDeviceWaiting = "Waiting for your approval on GitHub…"
     override val chatGroupChannel = "Group"
     override val chatGroupSubtitle = "Talk live with your entire agent team together."
     override val chatGroupMembersCount: (Int) -> String = { n -> "$n agents" }

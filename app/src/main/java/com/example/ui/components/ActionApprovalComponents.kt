@@ -92,8 +92,8 @@ data class ExternalTargetMeta(
 )
 
 fun externalTargetMeta(target: ExternalActionTarget): ExternalTargetMeta = when (target) {
-    ExternalActionTarget.GMAIL_API -> ExternalTargetMeta(target, "Gmail (API)", Icons.Rounded.Email, AuroraRose)
-    ExternalActionTarget.CALENDAR_API -> ExternalTargetMeta(target, "Agenda (API)", Icons.Rounded.CalendarMonth, AuroraTeal)
+    ExternalActionTarget.GMAIL_API -> ExternalTargetMeta(target, "Gmail", Icons.Rounded.Email, AuroraRose)
+    ExternalActionTarget.CALENDAR_API -> ExternalTargetMeta(target, "Agenda", Icons.Rounded.CalendarMonth, AuroraTeal)
     ExternalActionTarget.GMAIL_DRAFT -> ExternalTargetMeta(target, "E-mail", Icons.Rounded.Email, AuroraAmber)
     ExternalActionTarget.WHATSAPP -> ExternalTargetMeta(target, "WhatsApp", Icons.Rounded.Chat, EmeraldSuccess)
     ExternalActionTarget.SMS -> ExternalTargetMeta(target, "SMS", Icons.Rounded.Sms, AuroraTeal)
@@ -148,14 +148,13 @@ fun ActionDraftApprovalCard(
         }
     }
 
-    val isApiTarget = draft.target == ExternalActionTarget.GMAIL_API ||
-        draft.target == ExternalActionTarget.CALENDAR_API
+    val isCalendarNativeTarget = draft.target == ExternalActionTarget.CALENDAR_API
     val isGitHubApiTarget = draft.target == ExternalActionTarget.GITHUB && isGitHubConnected
     val isWebhookApiTarget = draft.target == ExternalActionTarget.WEBHOOK && isWebhookConnected
     val isBufferApiTarget = draft.target == ExternalActionTarget.BUFFER &&
         bufferConfig.isConnected &&
         selectedBufferChannelIds.isNotEmpty()
-    val canSendViaApi = (isApiTarget && isGoogleConnected) ||
+    val canSendViaApi = isCalendarNativeTarget ||
         isGitHubApiTarget ||
         isWebhookApiTarget ||
         isBufferApiTarget
@@ -201,13 +200,6 @@ fun ActionDraftApprovalCard(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    if (isApiTarget && !isGoogleConnected) {
-                        Text(
-                            text = strings.appsNotConnected,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = AuroraAmber,
-                        )
-                    }
                 }
             }
 
@@ -601,6 +593,7 @@ fun ActionDraftApprovalCard(
                                 isBufferApiTarget -> strings.bufferScheduleBtn
                                 isWebhookApiTarget -> strings.webhookSendNow
                                 isGitHubApiTarget -> strings.appsGithubIssueBtn
+                                isCalendarNativeTarget -> strings.appsApproveOpen
                                 canSendViaApi -> strings.appsSendNow
                                 else -> strings.appsApproveOpen
                             },
@@ -632,12 +625,8 @@ fun ChooseActionTargetSheet(
             if (isWebhookConnected) {
                 add(ExternalActionTarget.WEBHOOK)
             }
-            if (isGoogleConnected) {
-                add(ExternalActionTarget.GMAIL_API)
-                add(ExternalActionTarget.CALENDAR_API)
-            } else {
-                add(ExternalActionTarget.GMAIL_DRAFT)
-            }
+            add(ExternalActionTarget.GMAIL_DRAFT)
+            add(ExternalActionTarget.CALENDAR_API)
             add(ExternalActionTarget.INSTAGRAM)
             add(ExternalActionTarget.FACEBOOK)
             add(ExternalActionTarget.X_POST)

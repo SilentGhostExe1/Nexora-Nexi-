@@ -11,7 +11,6 @@ import com.example.core.AppLanguage
 import com.example.core.AppReleaseInfo
 import com.example.core.AppUpdateService
 import com.example.core.DevCloudService
-import com.example.core.GoogleWorkspaceService
 import com.example.core.UpdateCheckOutcome
 import com.example.data.AgentAccentKey
 import com.example.data.AgentMission
@@ -45,8 +44,6 @@ import com.example.data.SyncMuseRepository
 import com.example.data.TaskPriority
 import com.example.data.TaskStatus
 import com.example.data.UserProfile
-import com.example.data.WorkspaceEmail
-import com.example.data.WorkspaceEvent
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -190,15 +187,6 @@ class SyncMuseViewModel(
 
     private val _pendingActionDraft = MutableStateFlow<PendingActionDraft?>(null)
     val pendingActionDraft: StateFlow<PendingActionDraft?> = _pendingActionDraft.asStateFlow()
-
-    private val _googleAccessToken = MutableStateFlow<String?>(null)
-    val googleAccessToken: StateFlow<String?> = _googleAccessToken.asStateFlow()
-
-    private val _recentEmails = MutableStateFlow<List<WorkspaceEmail>>(emptyList())
-    val recentEmails: StateFlow<List<WorkspaceEmail>> = _recentEmails.asStateFlow()
-
-    private val _upcomingEvents = MutableStateFlow<List<WorkspaceEvent>>(emptyList())
-    val upcomingEvents: StateFlow<List<WorkspaceEvent>> = _upcomingEvents.asStateFlow()
 
     private val _isWorkspaceBusy = MutableStateFlow(false)
     val isWorkspaceBusy: StateFlow<Boolean> = _isWorkspaceBusy.asStateFlow()
@@ -740,14 +728,36 @@ class SyncMuseViewModel(
                     appendLine("Other Workspaces Live Sync:")
                     appendLine(crossSpace)
                 }
-                val connectedDevs = _devConnections.value.values.filter { it.isConnected }
+                appendLine("Connected Apps & Integrations Live State:")
+                val allDevs = _devConnections.value
+                val connectedDevs = allDevs.values.filter { it.isConnected }
                 if (connectedDevs.isNotEmpty()) {
-                    appendLine("Connected Dev Cloud Platforms:")
                     connectedDevs.forEach { conn ->
-                        val itemsPreview = conn.items.take(3).joinToString(", ") { it.title }
-                        appendLine("- ${conn.platform.displayName}${if (itemsPreview.isNotBlank()) " ($itemsPreview)" else ""}")
+                        val itemsPreview = conn.items.take(4).joinToString(", ") { it.title }
+                        val note = conn.statusNote.takeIf { it.isNotBlank() }?.let { " [$it]" }.orEmpty()
+                        appendLine("- ${conn.platform.displayName}: CONNECTED$note${if (itemsPreview.isNotBlank()) " -> $itemsPreview" else ""}")
                     }
                 }
+                val disconnectedDevs = DevPlatform.entries.filter { allDevs[it]?.isConnected != true }
+                if (disconnectedDevs.isNotEmpty()) {
+                    appendLine("- Not connected yet: ${disconnectedDevs.joinToString(", ") { it.displayName }}")
+                }
+                val buf = _bufferConfig.value
+                if (buf.isConnected) {
+                    val chPreview = buf.channels.take(6).joinToString(", ") {
+                        "${it.displayName.ifBlank { it.name }} (${it.service})"
+                    }
+                    appendLine("- Buffer: CONNECTED (${buf.channels.size} channel(s))${if (chPreview.isNotBlank()) " -> $chPreview" else ""}")
+                } else {
+                    appendLine("- Buffer: NOT connected")
+                }
+                val wh = _webhookConfig.value
+                if (wh.isConnected) {
+                    appendLine("- Webhook (${wh.label.ifBlank { "Automation" }}): CONNECTED (${wh.hostPreview})")
+                } else {
+                    appendLine("- Webhook: NOT connected")
+                }
+                appendLine("- Native Android actions ready (no login needed): Gmail drafts, Google Calendar event creation, WhatsApp, Instagram, Facebook, X, SMS, System Share")
                 if (tasks.isNotEmpty()) {
                     appendLine("Open tasks (${tasks.size}):")
                     tasks.take(10).forEach {
@@ -1172,51 +1182,7 @@ class SyncMuseViewModel(
         _pendingTaskApproval.value = null
     }
 
-    // --- GOOGLE WORKSPACE (LEVEL 2) & EXTERNAL APP ACTIONS (LEVEL 1) ---
-    fun setGoogleAccessToken(token: String) {
-        _googleAccessToken.value = token
-        _events.tryEmit(stringsFor(_language.value).appsGoogleAuthorized)
-        loadRecentEmails()
-        loadUpcomingEvents()
-    }
-
-    fun loadRecentEmails() {
-        val token = _googleAccessToken.value ?: return
-        viewModelScope.launch {
-            _isWorkspaceBusy.value = true
-            GoogleWorkspaceService.fetchRecentEmails(token)
-                .onSuccess { _recentEmails.value = it }
-                .onFailure { e ->
-                    Log.w(TAG, "Gmail fetch failed", e)
-                    if (e.message?.contains("401") == true || e.message?.contains("403") == true) {
-                        _googleAccessToken.value = null
-                        _events.tryEmit(stringsFor(_language.value).appsReauthNeeded)
-                    } else {
-                        _events.tryEmit(e.localizedMessage ?: "Gmail error")
-                    }
-                }
-            _isWorkspaceBusy.value = false
-        }
-    }
-
-    fun loadUpcomingEvents() {
-        val token = _googleAccessToken.value ?: return
-        viewModelScope.launch {
-            _isWorkspaceBusy.value = true
-            GoogleWorkspaceService.fetchUpcomingEvents(token)
-                .onSuccess { _upcomingEvents.value = it }
-                .onFailure { e ->
-                    Log.w(TAG, "Calendar fetch failed", e)
-                    if (e.message?.contains("401") == true || e.message?.contains("403") == true) {
-                        _googleAccessToken.value = null
-                        _events.tryEmit(stringsFor(_language.value).appsReauthNeeded)
-                    } else {
-                        _events.tryEmit(e.localizedMessage ?: "Calendar error")
-                    }
-                }
-            _isWorkspaceBusy.value = false
-        }
-    }
+    // --- EXTERNAL APP ACTIONS & NATIVE INTENTS ---
 
     fun draftExternalAction(sourceContent: String, target: ExternalActionTarget, switchToChat: Boolean = true) {
         val projectId = _selectedProjectId.value
@@ -1250,80 +1216,6 @@ class SyncMuseViewModel(
 
     fun dismissPendingActionDraft() {
         _pendingActionDraft.value = null
-    }
-
-    fun sendApprovedGmail(to: String, subject: String, body: String) {
-        val token = _googleAccessToken.value ?: run {
-            _events.tryEmit(stringsFor(_language.value).appsReauthNeeded)
-            return
-        }
-        viewModelScope.launch {
-            _isWorkspaceBusy.value = true
-            GoogleWorkspaceService.sendEmail(token, to, subject, body)
-                .onSuccess {
-                    _pendingActionDraft.value = null
-                    _events.tryEmit(stringsFor(_language.value).appsEmailSent)
-                }
-                .onFailure { e ->
-                    Log.w(TAG, "Gmail send failed", e)
-                    if (e.message?.contains("401") == true || e.message?.contains("403") == true) {
-                        _googleAccessToken.value = null
-                        _events.tryEmit(stringsFor(_language.value).appsReauthNeeded)
-                    } else {
-                        _events.tryEmit(e.localizedMessage ?: "Failed to send email")
-                    }
-                }
-            _isWorkspaceBusy.value = false
-        }
-    }
-
-    fun createApprovedCalendarEvent(
-        title: String,
-        description: String,
-        startOffsetHours: Int,
-        durationMinutes: Int,
-    ) {
-        val token = _googleAccessToken.value ?: run {
-            _events.tryEmit(stringsFor(_language.value).appsReauthNeeded)
-            return
-        }
-        viewModelScope.launch {
-            _isWorkspaceBusy.value = true
-            GoogleWorkspaceService.createCalendarEvent(
-                accessToken = token,
-                summary = title,
-                description = description,
-                startOffsetHours = startOffsetHours,
-                durationMinutes = durationMinutes,
-            ).onSuccess { event ->
-                _pendingActionDraft.value = null
-                _upcomingEvents.value = listOf(event) + _upcomingEvents.value
-                _events.tryEmit(stringsFor(_language.value).appsEventCreated)
-            }.onFailure { e ->
-                Log.w(TAG, "Calendar create failed", e)
-                if (e.message?.contains("401") == true || e.message?.contains("403") == true) {
-                    _googleAccessToken.value = null
-                    _events.tryEmit(stringsFor(_language.value).appsReauthNeeded)
-                } else {
-                    _events.tryEmit(e.localizedMessage ?: "Failed to create event")
-                }
-            }
-            _isWorkspaceBusy.value = false
-        }
-    }
-
-    fun summarizeEmailsInChat() {
-        val emails = _recentEmails.value
-        if (emails.isEmpty()) return
-        val digest = buildString {
-            appendLine("Summarize these recent Gmail messages and suggest priority replies:")
-            emails.forEachIndexed { idx, mail ->
-                appendLine("${idx + 1}. From: ${mail.from} | Subject: ${mail.subject} | Snippet: ${mail.snippet}")
-            }
-        }
-        _agentMode.value = AgentMode.BRIEF
-        _activeTab.value = AppTab.DUET
-        sendDuetMessage(digest)
     }
 
     fun clearChatHistory(channelId: String? = _activeChatChannel.value) {
@@ -1621,8 +1513,6 @@ class SyncMuseViewModel(
         val tasks = (tasksState.value as? DataState.Success)?.data.orEmpty()
         val missions = (missionsState.value as? DataState.Success)?.data.orEmpty()
         val agents = (agentsState.value as? DataState.Success)?.data.orEmpty()
-        val emails = _recentEmails.value
-        val events = _upcomingEvents.value
 
         val snapshot = buildString {
             appendLine("Tasks (${tasks.size}):")
@@ -1635,11 +1525,15 @@ class SyncMuseViewModel(
                 appendLine("Other Workspaces:")
                 appendLine(crossSpace.take(800))
             }
-            if (emails.isNotEmpty()) {
-                appendLine("Unread/Recent Emails (${emails.size}): ${emails.take(3).joinToString(" | ") { it.subject }}")
+            val connectedDevs = _devConnections.value.values.filter { it.isConnected }
+            if (connectedDevs.isNotEmpty()) {
+                appendLine("Connected Dev Platforms: ${connectedDevs.joinToString(", ") { "${it.platform.displayName}(${it.items.size})" }}")
             }
-            if (events.isNotEmpty()) {
-                appendLine("Upcoming Events (${events.size}): ${events.take(3).joinToString(" | ") { "${it.summary} @ ${it.startText}" }}")
+            if (_bufferConfig.value.isConnected) {
+                appendLine("Buffer Channels (${_bufferConfig.value.channels.size}): ${_bufferConfig.value.channels.take(4).joinToString(", ") { "${it.displayName.ifBlank { it.name }}(${it.service})" }}")
+            }
+            if (_webhookConfig.value.isConnected) {
+                appendLine("Webhook: ${_webhookConfig.value.label.ifBlank { "Connected" }} (${_webhookConfig.value.hostPreview})")
             }
         }
 
@@ -1821,6 +1715,13 @@ class SyncMuseViewModel(
         _agentMode.value = AgentMode.CODE
         _activeTab.value = AppTab.DUET
         sendDuetMessage(digest)
+    }
+
+    fun summarizeAllConnectedAppsInChat() {
+        _duetContextEnabled.value = true
+        _agentMode.value = AgentMode.BRIEF
+        _activeTab.value = AppTab.DUET
+        sendDuetMessage(stringsFor(_language.value).appsHubAskBotPrompt)
     }
 
     fun createApprovedGitHubIssue(repoSlug: String, title: String, body: String) {

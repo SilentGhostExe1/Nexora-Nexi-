@@ -1004,7 +1004,9 @@ fun DuetScreen(
                                         ShareUtils.openSafeUrl(context, DevPlatform.FIREBASE.dashboardUrl)
                                         onShowMessage(strings.appsCopiedPasteNote("Firebase"))
                                     }
-                                    ExternalActionTarget.CALENDAR_API, ExternalActionTarget.SHARE ->
+                                    ExternalActionTarget.CALENDAR_API ->
+                                        ShareUtils.openCalendarEventDraft(context, subject, body, 1, 60)
+                                    ExternalActionTarget.SHARE ->
                                         ShareUtils.shareText(context, subject.ifBlank { "Nexora Nexi" }, body)
                                 }
                             }
