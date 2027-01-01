@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build & Release Nexora Nexi APK
 
 on:
   push:
@@ -7,9 +7,12 @@ on:
       - master
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
-    name: Build Nexora Nexi APK
+    name: Build Nexora Nexi APK & AAB
     runs-on: ubuntu-latest
 
     steps:
@@ -39,9 +42,12 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
-      - name: Restore debug keystore, env, and google-services.json
+      - name: Restore debug keystore, release keystore, env, and google-services.json
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
             tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
@@ -49,6 +55,27 @@ jobs:
           if [ ! -f debug.keystore ]; then
             keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
+
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ] && [ -n "$RELEASE_STORE_PASSWORD" ]; then
+            printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > my-upload-key.jks
+            SIGN_PASS="$RELEASE_STORE_PASSWORD"
+            echo "KEYSTORE_PATH=${PWD}/my-upload-key.jks" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=$SIGN_PASS" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=${RELEASE_KEY_PASSWORD:-$SIGN_PASS}" >> "$GITHUB_ENV"
+            echo "KEYSTORE_MODE=Permanent upload keystore (GitHub Secret)" >> "$GITHUB_ENV"
+          else
+            SIGN_PASS=$(openssl rand -hex 16)
+            rm -f my-upload-key.jks
+            keytool -genkeypair -v -keystore my-upload-key.jks -storepass "$SIGN_PASS" -alias upload -keypass "$SIGN_PASS" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Nexora Nexi,O=AitherGroup,C=US"
+            echo "KEYSTORE_PATH=${PWD}/my-upload-key.jks" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=$SIGN_PASS" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$SIGN_PASS" >> "$GITHUB_ENV"
+            echo "KEYSTORE_MODE=Temporary CI keystore (set RELEASE_KEYSTORE_BASE64 before publishing updates to APKPure/Play Store)" >> "$GITHUB_ENV"
+          fi
+
+          SHA1=$(keytool -list -v -keystore my-upload-key.jks -alias upload -storepass "$SIGN_PASS" | grep -E 'SHA1:|SHA-1:' | head -n1 | sed 's/.*SHA-\?1:[[:space:]]*//' || true)
+          echo "RELEASE_SHA1=$SHA1" >> "$GITHUB_ENV"
+
           if [ ! -f .env ]; then
             if [ -f .env.example ]; then
               cp .env.example .env
@@ -56,10 +83,11 @@ jobs:
               touch .env
             fi
           fi
+
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
           elif [ ! -f app/google-services.json ]; then
-            echo "Warning: app/google-services.json is missing; generating CI fallback. Set the GOOGLE_SERVICES_JSON GitHub Secret for full Firebase/Google Sign-In support."
+            echo "Warning: app/google-services.json is missing; generating CI fallback."
             cat << 'EOF' > app/google-services.json
           {
             "project_info": {
@@ -110,26 +138,49 @@ jobs:
           }
           EOF
           fi
+
           if [ -f gradlew ]; then
             chmod +x gradlew
           fi
 
-      - name: Build Debug APK
+      - name: Build Release APK, Release AAB & Debug APK
         run: |
           if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
-            ./gradlew :app:assembleDebug --no-daemon
+            ./gradlew :app:assembleRelease :app:bundleRelease :app:assembleDebug --no-daemon
           else
-            gradle :app:assembleDebug --no-daemon
+            gradle :app:assembleRelease :app:bundleRelease :app:assembleDebug --no-daemon
           fi
 
-      - name: Rename APK artifact
+      - name: Collect Release & Debug artifacts
         run: |
           mkdir -p artifacts
+          cp app/build/outputs/apk/release/*.apk artifacts/NexoraNexi-release.apk
+          cp app/build/outputs/bundle/release/*.aab artifacts/NexoraNexi-release.aab
           cp app/build/outputs/apk/debug/*.apk artifacts/NexoraNexi-debug.apk
 
-      - name: Upload APK Artifact
+      - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: NexoraNexi-debug-apk
-          path: artifacts/NexoraNexi-debug.apk
+          name: NexoraNexi-builds
+          path: artifacts/*
           retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Nexora Nexi v1.0.${{ github.run_number }}
+          draft: false
+          prerelease: false
+          body: |
+            ## Nexora Nexi (`com.aithergroup.nexoranexi`)
+            - **NexoraNexi-release.apk** : APK Release prêt à partager et publier sur **APKPure**
+            - **NexoraNexi-release.aab** : Android App Bundle prêt pour **Google Play Store**
+            - **NexoraNexi-debug.apk** : APK de test
+
+            **Signature :** ${{ env.KEYSTORE_MODE }}
+            **Release SHA-1 :** `${{ env.RELEASE_SHA1 }}`
+          files: |
+            artifacts/NexoraNexi-release.apk
+            artifacts/NexoraNexi-release.aab
+            artifacts/NexoraNexi-debug.apk
